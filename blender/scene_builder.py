@@ -187,26 +187,27 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
                 _key_pose_bone(rig, "Shin_R", f, (86.0, 0.0, 0.0))
 
             if action == "expression_ear_react":
-                # Hand lifts to ear/jaw as ears pop + surprised expression
+                # Camera-facing hand lifts to ear/jaw as ears pop + surprised expression
                 _key_pose_bone(rig, "Spine", f0, (4.0, 0.0, 0.0))
                 _key_pose_bone(rig, "Spine", f1, (8.0, 0.0, -6.0))
                 _key_pose_bone(rig, "Head", f0, (0.0, 0.0, 6.0))
-                _key_pose_bone(rig, "Head", f_mid, (-6.0, 4.0, -10.0))
-                _key_pose_bone(rig, "Head", f1, (-3.0, 2.0, -6.0))
+                _key_pose_bone(rig, "Head", f_mid, (-8.0, 4.0, -10.0))
+                _key_pose_bone(rig, "Head", f1, (-4.0, 2.0, -6.0))
 
-                _key_pose_bone(rig, "UpperArm_R", f0, (-28.0, 0.0, -18.0))
-                _key_pose_bone(rig, "UpperArm_R", f_mid, (-75.0, 12.0, -28.0))
-                _key_pose_bone(rig, "UpperArm_R", f1, (-70.0, 10.0, -25.0))
-                _key_pose_bone(rig, "Forearm_R", f0, (-45.0, 0.0, 0.0))
-                _key_pose_bone(rig, "Forearm_R", f_mid, (-105.0, -10.0, 12.0))
-                _key_pose_bone(rig, "Forearm_R", f1, (-98.0, -8.0, 10.0))
-                for fn in ("Index_R", "Mid_R", "Ring_R", "Pinky_R"):
+                _key_pose_bone(rig, "UpperArm_L", f0, (-30.0, 0.0, 10.0))
+                _key_pose_bone(rig, "UpperArm_L", f_mid, (-72.0, -10.0, 18.0))
+                _key_pose_bone(rig, "UpperArm_L", f1, (-68.0, -8.0, 16.0))
+                _key_pose_bone(rig, "Forearm_L", f0, (-48.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Forearm_L", f_mid, (-108.0, 10.0, -14.0))
+                _key_pose_bone(rig, "Forearm_L", f1, (-100.0, 8.0, -12.0))
+                for fn in ("Index_L", "Mid_L", "Ring_L", "Pinky_L"):
                     _key_pose_bone(rig, fn, f_mid, (-35.0, 0.0, 0.0))
 
-                _key_facial_shape("HeroHead", "surprised", f0, 0.1)
-                _key_facial_shape("HeroHead", "surprised", f_mid, 0.85)
-                _key_facial_shape("HeroHead", "surprised", f1, 0.65)
-                _key_facial_shape("HeroBrow", "brow_raise", f0, 0.0)
+                _key_facial_shape("HeroHead", "surprised", f0, 0.15)
+                _key_facial_shape("HeroHead", "surprised", f_mid, 0.90)
+                _key_facial_shape("HeroHead", "surprised", f1, 0.70)
+                _key_facial_shape("HeroHead", "jaw_open", f_mid, 0.55)
+                _key_facial_shape("HeroBrow", "brow_raise", f0, 0.1)
                 _key_facial_shape("HeroBrow", "brow_raise", f_mid, 1.0)
             else:
                 # Reaches both hands forward toward headphones on tray table and lifts them!
@@ -255,17 +256,17 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 2. Object Interaction Keyframes
     if prop:
         if env_name == "airplane_cabin" and action != "expression_ear_react":
-            # Headphones lifted smoothly from tray table toward passenger's hands/head
+            # Headphones lifted smoothly from tray table toward chest height between hands
             prop.location = (0.05, -0.32, 0.74)
             prop.rotation_euler = (math.radians(78), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f0)
             prop.keyframe_insert(data_path="rotation_euler", frame=f0)
-            prop.location = (0.05, -0.18, 0.94)
-            prop.rotation_euler = (math.radians(32), 0.0, 0.0)
+            prop.location = (0.05, -0.18, 0.84)
+            prop.rotation_euler = (math.radians(38), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f_mid)
             prop.keyframe_insert(data_path="rotation_euler", frame=f_mid)
-            prop.location = (0.05, 0.02, 1.08)
-            prop.rotation_euler = (math.radians(8), 0.0, 0.0)
+            prop.location = (0.05, -0.06, 0.91)
+            prop.rotation_euler = (math.radians(12), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f1)
             prop.keyframe_insert(data_path="rotation_euler", frame=f1)
         elif env_name == "anatomical_interior":
@@ -296,11 +297,11 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 3. Dynamic Camera Choreography & Focus Target (100% unobstructed angles)
     if cam and target:
         if env_name == "airplane_cabin" and action == "expression_ear_react":
-            # Unobstructed aisle 3/4 close-up reaction push-in (face at z=1.12 + raised hand + blue window)
-            target.location = (0.06, 0.20, 1.06)
-            cam.data.lens = 40.0
+            # Unobstructed aisle 3/4 close-up reaction push-in (face + raised L hand + blue window)
+            target.location = (0.02, 0.20, 1.06)
+            cam.data.lens = 35.0
             cam.data.dof.aperture_fstop = 4.2
-            cam_start, cam_end = (-0.40, -0.72, 1.22), (-0.26, -0.54, 1.14)
+            cam_start, cam_end = (-0.42, -0.80, 1.20), (-0.30, -0.64, 1.14)
         elif env_name == "airplane_cabin":
             # Unobstructed cabin aisle medium shot framing passenger, tray headphones & window
             target.location = (0.14, 0.16, 0.96)
@@ -309,10 +310,10 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
             cam_start, cam_end = (-0.64, -1.12, 1.32), (-0.42, -0.86, 1.18)
         elif env_name == "anatomical_interior":
             # Open-front cutaway view showing eardrum, ossicles, Eustachian tube & air molecules
-            target.location = (0.06, 0.02, 1.08)
-            cam.data.lens = 35.0
+            target.location = (0.14, 0.02, 1.08)
+            cam.data.lens = 33.0
             cam.data.dof.aperture_fstop = 4.8
-            cam_start, cam_end = (-0.16, -2.28, 1.14), (0.08, -1.96, 1.10)
+            cam_start, cam_end = (-0.12, -2.36, 1.14), (0.14, -2.04, 1.10)
         else:
             target.location = (0.0, 0.0, 1.28)
             cam.data.lens = 40.0

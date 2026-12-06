@@ -365,12 +365,12 @@ def _build_sculpted_head(
         )
         _assign_all_to_bone(pupil, armature, "Head")
 
-        # Upper Eyelid (rigged with blink shape key!)
+        # Upper Eyelid (wide-awake default opening, closes cleanly on blink shape key)
         lid = _make_smooth_mesh(
             f"HeroUpperLid_{side}",
             bpy.ops.mesh.primitive_uv_sphere_add,
-            (sx, -0.096, head_z + 0.023),
-            (0.022, 0.022, 0.012),
+            (sx, -0.096, head_z + 0.030),
+            (0.022, 0.022, 0.011),
             skin_mat,
             subsurf_levels=0,
             segments=16,
@@ -379,7 +379,7 @@ def _build_sculpted_head(
         lid_basis = lid.shape_key_add(name="Basis", from_mix=False)
         lid_blink = lid.shape_key_add(name="blink", from_mix=False)
         for vi, _ in enumerate(lid.data.vertices):
-            lid_blink.data[vi].co = lid_basis.data[vi].co + Vector((0.0, -0.004, -0.016))
+            lid_blink.data[vi].co = lid_basis.data[vi].co + Vector((0.0, -0.004, -0.022))
         _assign_all_to_bone(lid, armature, "Head")
 
         # Expressive Eyebrow (shape keys: brow_raise, frown)
@@ -407,20 +407,17 @@ def _build_sculpted_head(
     for v in bm_hair.verts:
         v.co.z *= 1.12
         v.co.y *= 1.06
-        # Trim lower front face opening so hair frames forehead cleanly without hiding eyes/ears
-        if v.co.y < -0.02 and v.co.z < 0.045:
-            v.co.y += 0.055 * (1.0 - max(0.0, (v.co.z + 0.06) / 0.11))
-            v.co.z = max(v.co.z, 0.032)
-        # Sculpted swept fringe wave across brow & neat temple sideburns
-        if v.co.y < -0.055 and 0.045 < v.co.z < 0.115:
+        # Trim front face opening cleanly above brow while keeping temple side coverage solid
+        if v.co.y < -0.035 and v.co.z < 0.045:
+            v.co.y += 0.045 * (1.0 - max(0.0, (v.co.z + 0.06) / 0.11))
+            v.co.z = max(v.co.z, 0.026)
+        # Sculpted swept fringe wave across brow
+        if v.co.y < -0.055 and 0.040 < v.co.z < 0.115:
             wave = 0.010 * math.sin(v.co.x * 24.0 + 0.8) + 0.012 * max(0.0, 1.0 - abs(v.co.x - 0.015) / 0.11)
             v.co.y -= wave
             v.co.z += 0.006 * max(0.0, 1.0 - abs(v.co.x - 0.02) / 0.10)
-        # Taper temples softly into head instead of a sharp horizontal rim
-        if -0.04 < v.co.y < 0.03 and abs(v.co.x) > 0.085 and v.co.z < 0.03:
-            v.co.x *= 0.96
         # Subtle back/side thickness
-        if v.co.y > 0.02 and v.co.z < -0.02:
+        if v.co.y > 0.01 and v.co.z < -0.02:
             v.co.y += 0.012
             v.co.z = max(v.co.z, -0.075)
     hair_mesh = bpy.data.meshes.new("HeroHairMesh")
@@ -565,17 +562,17 @@ def build_hero_character(out_blend: Path | None = None) -> bpy.types.Object:
     bpy.ops.object.transform_apply(scale=True)
     _assign_z_split_weights(jacket_back, armature, "Spine", "Chest", split_z=1.24)
 
-    # Belt & Buckle
-    belt = _make_capsule_limb("HeroBelt", (0.0, 0.0, 0.96), (0.0, 0.0, 0.99), 0.145, 0.145, belt_mat, rings=4, segments=24)
+    # Belt & Buckle (slim belt at waist, jeans extend up cleanly)
+    belt = _make_capsule_limb("HeroBelt", (0.0, 0.0, 0.955), (0.0, 0.0, 0.985), 0.145, 0.145, belt_mat, rings=3, segments=24)
     belt.scale = (1.14, 0.76, 1.0)
     bpy.context.view_layer.objects.active = belt
     bpy.ops.object.transform_apply(scale=True)
     _assign_all_to_bone(belt, armature, "Pelvis")
-    buckle = _make_smooth_mesh("HeroBeltBuckle", bpy.ops.mesh.primitive_cube_add, (0.0, -0.114, 0.975), (0.032, 0.008, 0.026), buckle_mat, subsurf_levels=0)
+    buckle = _make_smooth_mesh("HeroBeltBuckle", bpy.ops.mesh.primitive_cube_add, (0.0, -0.114, 0.970), (0.030, 0.008, 0.020), buckle_mat, subsurf_levels=0)
     _assign_all_to_bone(buckle, armature, "Pelvis")
 
-    # Pelvis / Hips (Denim)
-    hips = _make_smooth_mesh("HeroHips", bpy.ops.mesh.primitive_uv_sphere_add, (0.0, 0.0, 0.91), (0.162, 0.108, 0.095), jeans_mat, subsurf_levels=0, segments=24, ring_count=16)
+    # Pelvis / Hips (Denim up to belt line)
+    hips = _make_smooth_mesh("HeroHips", bpy.ops.mesh.primitive_uv_sphere_add, (0.0, 0.0, 0.90), (0.160, 0.106, 0.085), jeans_mat, subsurf_levels=0, segments=24, ring_count=16)
     _assign_all_to_bone(hips, armature, "Pelvis")
 
     # Arms, Sleeves & Articulated 5-Finger Hands (continuous overlapping capsule joints!)
