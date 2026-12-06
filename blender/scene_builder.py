@@ -54,6 +54,7 @@ def _parse_args() -> argparse.Namespace:
     p_ren.add_argument("--fps", type=int, default=30)
     p_ren.add_argument("--samples", type=int, default=48)
     p_ren.add_argument("--compositor", action="store_true")
+    p_ren.add_argument("--single-frame", type=int, default=0, help="Render only this frame index for fast look-dev inspection")
 
     return parser.parse_args(argv)
 
@@ -177,13 +178,13 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 1. Animate Rigged Character (Posture, Limbs, 5-Finger Curl, Head & Facial Shape Keys)
     if rig:
         if env_name == "airplane_cabin":
-            # Seated posture inside cabin seat
+            # Seated posture aligned cleanly onto Hero Seat cushion (y=0.25, z=0.40)
             for f in (f0, f_mid, f1):
-                _key_pose_bone(rig, "Pelvis", f, (0.0, 0.0, 0.0), loc=(0.0, 0.10, -0.44))
-                _key_pose_bone(rig, "Thigh_L", f, (-86.0, 0.0, 4.0))
-                _key_pose_bone(rig, "Thigh_R", f, (-86.0, 0.0, -4.0))
-                _key_pose_bone(rig, "Shin_L", f, (86.0, 0.0, 0.0))
-                _key_pose_bone(rig, "Shin_R", f, (86.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Pelvis", f, (0.0, 0.0, 0.0), loc=(0.0, 0.04, -0.45))
+                _key_pose_bone(rig, "Thigh_L", f, (-84.0, 0.0, 4.0))
+                _key_pose_bone(rig, "Thigh_R", f, (-84.0, 0.0, -4.0))
+                _key_pose_bone(rig, "Shin_L", f, (84.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Shin_R", f, (84.0, 0.0, 0.0))
 
             if action == "expression_ear_react":
                 # Hand lifts to ear/jaw as ears pop + surprised expression
@@ -255,11 +256,11 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     if prop:
         if env_name == "airplane_cabin" and action != "expression_ear_react":
             # Headphones lifted from tray table toward character's head/ears
-            prop.location = (0.05, -0.34, 0.84)
+            prop.location = (0.05, -0.30, 0.78)
             prop.keyframe_insert(data_path="location", frame=f0)
-            prop.location = (0.05, -0.22, 1.02)
+            prop.location = (0.05, -0.10, 0.96)
             prop.keyframe_insert(data_path="location", frame=f_mid)
-            prop.location = (0.05, -0.05, 1.15)
+            prop.location = (0.05, 0.08, 1.06)
             prop.keyframe_insert(data_path="location", frame=f1)
         elif env_name == "anatomical_interior":
             # Air pressure molecules push against eardrum and then equalize
@@ -286,25 +287,26 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
             prop.rotation_euler = (0.0, 0.0, math.tau * 0.65)
             prop.keyframe_insert(data_path="rotation_euler", frame=f1)
 
-    # 3. Dynamic Camera Choreography & Focus Target
+    # 3. Dynamic Camera Choreography & Focus Target (100% unobstructed angles)
     if cam and target:
         if env_name == "airplane_cabin" and action == "expression_ear_react":
-            # Close-up facial reaction push-in
-            target.location = (0.05, 0.02, 1.16)
-            cam.data.lens = 50.0
-            cam.data.dof.aperture_fstop = 2.4
-            cam_start, cam_end = (-0.28, -0.95, 1.24), (-0.16, -0.72, 1.20)
-        elif env_name == "airplane_cabin":
-            # Cabin establishing medium shot panning across window + passenger
-            target.location = (0.12, 0.0, 1.06)
-            cam.data.lens = 35.0
-            cam.data.dof.aperture_fstop = 4.0
-            cam_start, cam_end = (-0.52, -1.45, 1.32), (-0.25, -1.15, 1.18)
-        elif env_name == "anatomical_interior":
-            target.location = (0.0, 0.0, 1.10)
+            # Unobstructed aisle 3/4 close-up reaction push-in (face + raised hand + blue window)
+            target.location = (0.06, 0.14, 1.10)
             cam.data.lens = 42.0
-            cam.data.dof.aperture_fstop = 2.8
-            cam_start, cam_end = (-0.35, -2.15, 1.18), (0.28, -1.55, 1.12)
+            cam.data.dof.aperture_fstop = 4.0
+            cam_start, cam_end = (-0.42, -0.74, 1.26), (-0.28, -0.58, 1.18)
+        elif env_name == "airplane_cabin":
+            # Unobstructed cabin aisle medium shot framing passenger, tray headphones & window
+            target.location = (0.12, 0.08, 1.02)
+            cam.data.lens = 34.0
+            cam.data.dof.aperture_fstop = 4.8
+            cam_start, cam_end = (-0.64, -1.06, 1.36), (-0.40, -0.82, 1.22)
+        elif env_name == "anatomical_interior":
+            # Open-front cutaway view showing eardrum, ossicles, Eustachian tube & air molecules
+            target.location = (0.12, 0.02, 1.08)
+            cam.data.lens = 38.0
+            cam.data.dof.aperture_fstop = 4.5
+            cam_start, cam_end = (-0.26, -2.02, 1.16), (0.18, -1.56, 1.10)
         else:
             target.location = (0.0, 0.0, 1.28)
             cam.data.lens = 40.0
@@ -382,6 +384,7 @@ def render_scene(
     fps: int,
     samples: int,
     use_compositor: bool,
+    single_frame: int = 0,
 ) -> None:
     scene = bpy.context.scene
     frames_dir.mkdir(parents=True, exist_ok=True)
@@ -435,7 +438,12 @@ def render_scene(
     elif engine == "BLENDER_EEVEE_NEXT":
         scene.eevee.taa_render_samples = samples
 
-    bpy.ops.render.render(animation=True)
+    if single_frame > 0:
+        scene.frame_set(single_frame)
+        scene.render.filepath = str(frames_dir / f"check_{single_frame:05d}.png")
+        bpy.ops.render.render(write_still=True)
+    else:
+        bpy.ops.render.render(animation=True)
 
 
 def main() -> None:
@@ -456,6 +464,7 @@ def main() -> None:
             fps=args.fps,
             samples=args.samples,
             use_compositor=args.compositor,
+            single_frame=args.single_frame,
         )
 
 

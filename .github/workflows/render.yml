@@ -62,6 +62,7 @@ on:
           - full_pipeline
           - script_and_voice_only
           - from_script_md
+          - keyframe_check
 
 jobs:
   produce-video:
@@ -170,6 +171,7 @@ jobs:
             output/narration.wav
             output/subtitles.srt
             output/quality_report.json
+            output/keyframe_checks
             script.md
           if-no-files-found: warn
 

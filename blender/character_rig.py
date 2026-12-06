@@ -104,6 +104,87 @@ def _assign_z_split_weights(
     mod.object = armature
 
 
+def _make_capsule_limb(
+    name: str,
+    p0: tuple[float, float, float],
+    p1: tuple[float, float, float],
+    r0: float,
+    r1: float,
+    mat: bpy.types.Material,
+    rings: int = 10,
+    segments: int = 20,
+) -> bpy.types.Object:
+    """Create a smooth tapered capsule between p0 and p1 without pinched cone tips."""
+    v0 = Vector(p0)
+    v1 = Vector(p1)
+    axis = v1 - v0
+    length = axis.length
+    if length < 1e-4:
+        length = 0.01
+        axis = Vector((0.0, 0.0, 1.0))
+
+    bm = bmesh.new()
+    cap_rings = 4
+    ring_loops: list[list[bmesh.types.BMVert]] = []
+
+    def add_ring(z_val: float, rad: float) -> None:
+        verts = []
+        for s in range(segments):
+            ang = math.tau * s / segments
+            verts.append(bm.verts.new((math.cos(ang) * rad, math.sin(ang) * rad, z_val)))
+        ring_loops.append(verts)
+
+    # Bottom hemisphere cap
+    bottom_pole = bm.verts.new((0.0, 0.0, -r0))
+    for ci in range(1, cap_rings):
+        phi = (math.pi * 0.5) * (ci / cap_rings)
+        add_ring(-math.cos(phi) * r0, math.sin(phi) * r0)
+
+    # Tapered shaft with evenly spaced loop cuts
+    for ri in range(rings + 1):
+        t = ri / rings
+        add_ring(t * length, r0 + (r1 - r0) * t)
+
+    # Top hemisphere cap
+    for ci in range(1, cap_rings):
+        phi = (math.pi * 0.5) * (ci / cap_rings)
+        add_ring(length + math.sin(phi) * r1, math.cos(phi) * r1)
+    top_pole = bm.verts.new((0.0, 0.0, length + r1))
+
+    # Connect faces cleanly
+    for s in range(segments):
+        sn = (s + 1) % segments
+        bm.faces.new((bottom_pole, ring_loops[0][sn], ring_loops[0][s]))
+    for li in range(len(ring_loops) - 1):
+        cur_r = ring_loops[li]
+        nxt_r = ring_loops[li + 1]
+        for s in range(segments):
+            sn = (s + 1) % segments
+            bm.faces.new((cur_r[s], cur_r[sn], nxt_r[sn], nxt_r[s]))
+    last_r = ring_loops[-1]
+    for s in range(segments):
+        sn = (s + 1) % segments
+        bm.faces.new((last_r[s], last_r[sn], top_pole))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = v0
+    quat = Vector((0.0, 0.0, 1.0)).rotation_difference(axis.normalized())
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = quat
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    obj.data.materials.append(mat)
+    return obj
+
+
 def _make_smooth_mesh(
     name: str,
     prim_fn: object,
@@ -320,35 +401,35 @@ def _build_sculpted_head(
             brow_down.data[vi].co = co + Vector((-math.copysign(0.004, sx), 0.0, -0.007))
         _assign_all_to_bone(brow, armature, "Head")
 
-    # Stylized Sculpted Hair Crown + Side Locks + Front Fringe
-    hair_cap = _make_smooth_mesh(
-        "HeroHairCap",
-        bpy.ops.mesh.primitive_uv_sphere_add,
-        (0.0, 0.014, head_z + 0.036),
-        (0.123, 0.128, 0.124),
-        hair_mat,
-        segments=24,
-        ring_count=16,
-    )
+    # Stylized Cohesive Hair Volume (smooth fitted dome + swept textured fringe, no separate balls)
+    bm_hair = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_hair, u_segments=32, v_segments=24, radius=0.123)
+    for v in bm_hair.verts:
+        v.co.z *= 1.12
+        v.co.y *= 1.06
+        # Trim lower front face opening so hair frames forehead cleanly without hiding eyes/ears
+        if v.co.y < -0.02 and v.co.z < 0.045:
+            v.co.y += 0.055 * (1.0 - max(0.0, (v.co.z + 0.06) / 0.11))
+            v.co.z = max(v.co.z, 0.032)
+        # Sculpted swept fringe wave across brow
+        if v.co.y < -0.055 and 0.045 < v.co.z < 0.115:
+            wave = 0.012 * math.sin(v.co.x * 26.0 + 0.8) + 0.014 * max(0.0, 1.0 - abs(v.co.x - 0.015) / 0.11)
+            v.co.y -= wave
+            v.co.z += 0.008 * max(0.0, 1.0 - abs(v.co.x - 0.02) / 0.10)
+        # Subtle back/side thickness
+        if v.co.y > 0.02 and v.co.z < -0.02:
+            v.co.y += 0.012
+            v.co.z = max(v.co.z, -0.075)
+    hair_mesh = bpy.data.meshes.new("HeroHairMesh")
+    bm_hair.to_mesh(hair_mesh)
+    bm_hair.free()
+    hair_cap = bpy.data.objects.new("HeroHairCap", hair_mesh)
+    bpy.context.collection.objects.link(hair_cap)
+    hair_cap.location = (0.0, 0.008, head_z + 0.022)
+    for p in hair_cap.data.polygons:
+        p.use_smooth = True
+    hair_cap.data.materials.append(hair_mat)
     _assign_all_to_bone(hair_cap, armature, "Head")
-
-    for i, (hx, hy, hz, rx, rz) in enumerate([
-        (-0.04, -0.088, head_z + 0.108, 0.3, 0.25),
-        (0.03, -0.092, head_z + 0.112, 0.25, -0.2),
-        (-0.095, -0.03, head_z + 0.065, 0.1, 0.4),
-        (0.095, -0.03, head_z + 0.065, 0.1, -0.4),
-    ]):
-        lock = _make_smooth_mesh(
-            f"HeroHairLock_{i}",
-            bpy.ops.mesh.primitive_uv_sphere_add,
-            (hx, hy, hz),
-            (0.055, 0.048, 0.045),
-            hair_mat,
-            rotation=(rx, 0.0, rz),
-            segments=14,
-            ring_count=10,
-        )
-        _assign_all_to_bone(lock, armature, "Head")
 
     return head
 
@@ -398,20 +479,20 @@ def build_hero_character(out_blend: Path | None = None) -> bpy.types.Object:
     """Create the complete rigged stylized human character with facial expressions and outfit."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    # Procedural PBR Materials
-    skin_mat = _pbr_material("HeroSkinMat", (0.76, 0.54, 0.42, 1.0), roughness=0.48, subsurface=0.22, bump_scale=80.0, bump_strength=0.04)
-    lip_mat = _pbr_material("HeroLipMat", (0.62, 0.32, 0.28, 1.0), roughness=0.35, subsurface=0.18)
-    hair_mat = _pbr_material("HeroHairMat", (0.08, 0.06, 0.05, 1.0), roughness=0.45, bump_scale=120.0, bump_strength=0.12)
-    sclera_mat = _pbr_material("HeroScleraMat", (0.96, 0.96, 0.98, 1.0), roughness=0.08, coat=1.0)
+    # Procedural PBR Materials (calibrated for AgX / Cycles contrast — no chalky blow-out)
+    skin_mat = _pbr_material("HeroSkinMat", (0.64, 0.41, 0.30, 1.0), roughness=0.48, subsurface=0.08, bump_scale=85.0, bump_strength=0.03)
+    lip_mat = _pbr_material("HeroLipMat", (0.48, 0.22, 0.19, 1.0), roughness=0.35, subsurface=0.08)
+    hair_mat = _pbr_material("HeroHairMat", (0.045, 0.030, 0.022, 1.0), roughness=0.68, bump_scale=160.0, bump_strength=0.14)
+    sclera_mat = _pbr_material("HeroScleraMat", (0.94, 0.94, 0.96, 1.0), roughness=0.08, coat=1.0)
     iris_mat = _make_iris_material()
     pupil_mat = _pbr_material("HeroPupilMat", (0.01, 0.01, 0.015, 1.0), roughness=0.04, coat=1.0)
-    tee_mat = _pbr_material("HeroTeeMat", (0.92, 0.93, 0.95, 1.0), roughness=0.82, bump_scale=160.0, bump_strength=0.08)
-    jacket_mat = _pbr_material("HeroJacketMat", (0.12, 0.24, 0.44, 1.0), roughness=0.72, bump_scale=140.0, bump_strength=0.12)
-    jeans_mat = _pbr_material("HeroJeansMat", (0.10, 0.16, 0.28, 1.0), roughness=0.84, bump_scale=180.0, bump_strength=0.14)
+    tee_mat = _pbr_material("HeroTeeMat", (0.86, 0.88, 0.91, 1.0), roughness=0.84, bump_scale=160.0, bump_strength=0.08)
+    jacket_mat = _pbr_material("HeroJacketMat", (0.08, 0.18, 0.36, 1.0), roughness=0.72, bump_scale=140.0, bump_strength=0.12)
+    jeans_mat = _pbr_material("HeroJeansMat", (0.08, 0.13, 0.24, 1.0), roughness=0.86, bump_scale=180.0, bump_strength=0.14)
     belt_mat = _pbr_material("HeroBeltMat", (0.14, 0.09, 0.06, 1.0), roughness=0.55)
     buckle_mat = _pbr_material("HeroBuckleMat", (0.82, 0.84, 0.88, 1.0), roughness=0.18, metallic=0.95)
-    shoe_mat = _pbr_material("HeroShoeMat", (0.80, 0.20, 0.22, 1.0), roughness=0.52)
-    sole_mat = _pbr_material("HeroSoleMat", (0.94, 0.94, 0.96, 1.0), roughness=0.65)
+    shoe_mat = _pbr_material("HeroShoeMat", (0.72, 0.16, 0.18, 1.0), roughness=0.52)
+    sole_mat = _pbr_material("HeroSoleMat", (0.90, 0.90, 0.92, 1.0), roughness=0.65)
 
     # Create Full Armature Skeleton (HeroRig)
     arm_data = bpy.data.armatures.new("HeroRigData")
@@ -457,79 +538,64 @@ def build_hero_character(out_blend: Path | None = None) -> bpy.types.Object:
     # Build Head, Eyes, Brows, Hair & Shape Keys
     _build_sculpted_head(skin_mat, lip_mat, hair_mat, sclera_mat, iris_mat, pupil_mat, armature)
 
-    # Neck
-    neck = _make_smooth_mesh("HeroNeck", bpy.ops.mesh.primitive_cylinder_add, (0.0, 0.0, 1.44), (0.048, 0.048, 0.055), skin_mat, vertices=18)
-    _assign_all_to_bone(neck, armature, "Neck")
+    # Neck (smooth rounded capsule overlapping head & chest cleanly)
+    neck = _make_capsule_limb("HeroNeck", (0.0, 0.005, 1.37), (0.0, 0.005, 1.50), 0.052, 0.046, skin_mat, rings=6, segments=20)
+    _assign_z_split_weights(neck, armature, "Chest", "Head", split_z=1.45, blend=0.04)
 
-    # Torso T-Shirt & Open Collared Jacket
-    torso = _make_smooth_mesh("HeroTorsoTee", bpy.ops.mesh.primitive_cylinder_add, (0.0, 0.0, 1.21), (0.165, 0.105, 0.21), tee_mat, vertices=24)
+    # Torso T-Shirt & Open Jacket with integrated shoulders/collar (no floating torus!)
+    torso = _make_capsule_limb("HeroTorsoTee", (0.0, 0.0, 0.98), (0.0, 0.0, 1.38), 0.125, 0.145, tee_mat, rings=10, segments=24)
+    torso.scale = (1.15, 0.72, 1.0)
+    bpy.context.view_layer.objects.active = torso
+    bpy.ops.object.transform_apply(scale=True)
     _assign_z_split_weights(torso, armature, "Spine", "Chest", split_z=1.24)
 
-    for side, sx in [("L", -0.105), ("R", 0.105)]:
-        panel = _make_smooth_mesh(
-            f"HeroJacketPanel_{side}",
-            bpy.ops.mesh.primitive_cube_add,
-            (sx, -0.008, 1.20),
-            (0.082, 0.115, 0.215),
-            jacket_mat,
-            subsurf_levels=1,
-        )
+    for side, sx in [("L", -0.095), ("R", 0.095)]:
+        panel = _make_capsule_limb(f"HeroJacketPanel_{side}", (sx, -0.004, 0.98), (sx * 1.15, 0.002, 1.39), 0.068, 0.082, jacket_mat, rings=10, segments=18)
+        panel.scale = (1.05, 1.25, 1.0)
+        bpy.context.view_layer.objects.active = panel
+        bpy.ops.object.transform_apply(scale=True)
         _assign_z_split_weights(panel, armature, "Spine", "Chest", split_z=1.24)
 
-    jacket_back = _make_smooth_mesh(
-        "HeroJacketBack",
-        bpy.ops.mesh.primitive_cube_add,
-        (0.0, 0.035, 1.21),
-        (0.175, 0.085, 0.215),
-        jacket_mat,
-        subsurf_levels=1,
-    )
+    jacket_back = _make_capsule_limb("HeroJacketBack", (0.0, 0.032, 0.99), (0.0, 0.025, 1.40), 0.128, 0.155, jacket_mat, rings=10, segments=24)
+    jacket_back.scale = (1.15, 0.65, 1.0)
+    bpy.context.view_layer.objects.active = jacket_back
+    bpy.ops.object.transform_apply(scale=True)
     _assign_z_split_weights(jacket_back, armature, "Spine", "Chest", split_z=1.24)
 
-    collar = _make_smooth_mesh(
-        "HeroJacketCollar",
-        bpy.ops.mesh.primitive_torus_add,
-        (0.0, 0.01, 1.41),
-        (0.095, 0.085, 0.04),
-        jacket_mat,
-        rotation=(math.radians(14), 0.0, 0.0),
-        major_radius=1.0,
-        minor_radius=0.22,
-        subsurf_levels=0,
-    )
-    _assign_all_to_bone(collar, armature, "Chest")
-
     # Belt & Buckle
-    belt = _make_smooth_mesh("HeroBelt", bpy.ops.mesh.primitive_cylinder_add, (0.0, 0.0, 0.98), (0.168, 0.108, 0.022), belt_mat, vertices=24)
+    belt = _make_capsule_limb("HeroBelt", (0.0, 0.0, 0.96), (0.0, 0.0, 0.99), 0.145, 0.145, belt_mat, rings=4, segments=24)
+    belt.scale = (1.14, 0.76, 1.0)
+    bpy.context.view_layer.objects.active = belt
+    bpy.ops.object.transform_apply(scale=True)
     _assign_all_to_bone(belt, armature, "Pelvis")
-    buckle = _make_smooth_mesh("HeroBeltBuckle", bpy.ops.mesh.primitive_cube_add, (0.0, -0.112, 0.98), (0.032, 0.008, 0.026), buckle_mat, subsurf_levels=0)
+    buckle = _make_smooth_mesh("HeroBeltBuckle", bpy.ops.mesh.primitive_cube_add, (0.0, -0.114, 0.975), (0.032, 0.008, 0.026), buckle_mat, subsurf_levels=0)
     _assign_all_to_bone(buckle, armature, "Pelvis")
 
     # Pelvis / Hips (Denim)
-    hips = _make_smooth_mesh("HeroHips", bpy.ops.mesh.primitive_uv_sphere_add, (0.0, 0.0, 0.93), (0.165, 0.11, 0.085), jeans_mat, segments=22, ring_count=14)
+    hips = _make_smooth_mesh("HeroHips", bpy.ops.mesh.primitive_uv_sphere_add, (0.0, 0.0, 0.91), (0.162, 0.108, 0.095), jeans_mat, subsurf_levels=0, segments=24, ring_count=16)
     _assign_all_to_bone(hips, armature, "Pelvis")
 
-    # Arms, Sleeves & Articulated 5-Finger Hands
+    # Arms, Sleeves & Articulated 5-Finger Hands (continuous overlapping capsule joints!)
     for side, sign in [("L", -1.0), ("R", 1.0)]:
-        shoulder_cap = _make_smooth_mesh(f"HeroShoulder_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.21, 0.0, 1.37), (0.056, 0.056, 0.056), jacket_mat, segments=16, ring_count=12)
-        _assign_all_to_bone(shoulder_cap, armature, f"UpperArm_{side}")
+        shoulder_cap = _make_smooth_mesh(f"HeroShoulder_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.195, 0.0, 1.37), (0.064, 0.062, 0.062), jacket_mat, subsurf_levels=0, segments=18, ring_count=12)
+        _assign_z_split_weights(shoulder_cap, armature, "Chest", f"UpperArm_{side}", split_z=1.35, blend=0.05)
 
-        upper_arm = _make_smooth_mesh(f"HeroUpperArm_{side}", bpy.ops.mesh.primitive_cylinder_add, (sign * 0.225, 0.0, 1.25), (0.048, 0.048, 0.13), jacket_mat, vertices=16)
+        upper_arm = _make_capsule_limb(f"HeroUpperArm_{side}", (sign * 0.21, 0.0, 1.38), (sign * 0.24, 0.0, 1.12), 0.056, 0.048, jacket_mat)
         _assign_all_to_bone(upper_arm, armature, f"UpperArm_{side}")
 
-        forearm = _make_smooth_mesh(f"HeroForearm_{side}", bpy.ops.mesh.primitive_cylinder_add, (sign * 0.245, 0.0, 1.00), (0.038, 0.038, 0.125), skin_mat, vertices=16)
+        forearm = _make_capsule_limb(f"HeroForearm_{side}", (sign * 0.24, 0.0, 1.12), (sign * 0.25, 0.0, 0.88), 0.044, 0.034, skin_mat)
         _assign_all_to_bone(forearm, armature, f"Forearm_{side}")
 
         _build_hand_with_fingers(side, sign * 0.25, 0.88, skin_mat, armature)
 
-        # Legs (Thigh, Shin, Sneaker + Sole grounded at z=0)
-        thigh = _make_smooth_mesh(f"HeroThigh_{side}", bpy.ops.mesh.primitive_cylinder_add, (sign * 0.10, 0.0, 0.70), (0.074, 0.074, 0.21), jeans_mat, vertices=18)
+        # Continuous Legs (Thigh -> Knee Overlap -> Shin -> Sneaker grounded at z=0)
+        thigh = _make_capsule_limb(f"HeroThigh_{side}", (sign * 0.10, 0.0, 0.90), (sign * 0.10, 0.0, 0.50), 0.078, 0.060, jeans_mat)
         _assign_all_to_bone(thigh, armature, f"Thigh_{side}")
 
-        shin = _make_smooth_mesh(f"HeroShin_{side}", bpy.ops.mesh.primitive_cylinder_add, (sign * 0.10, 0.0, 0.29), (0.058, 0.058, 0.21), jeans_mat, vertices=18)
+        shin = _make_capsule_limb(f"HeroShin_{side}", (sign * 0.10, 0.0, 0.50), (sign * 0.10, 0.0, 0.08), 0.058, 0.042, jeans_mat)
         _assign_all_to_bone(shin, armature, f"Shin_{side}")
 
-        shoe = _make_smooth_mesh(f"HeroShoe_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.10, -0.045, 0.052), (0.058, 0.115, 0.042), shoe_mat, segments=18, ring_count=12)
+        shoe = _make_smooth_mesh(f"HeroShoe_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.10, -0.045, 0.052), (0.058, 0.115, 0.042), shoe_mat, subsurf_levels=0, segments=18, ring_count=12)
         _assign_all_to_bone(shoe, armature, f"Foot_{side}")
 
         sole = _make_smooth_mesh(f"HeroSole_{side}", bpy.ops.mesh.primitive_cube_add, (sign * 0.10, -0.045, 0.015), (0.060, 0.118, 0.015), sole_mat, subsurf_levels=1)

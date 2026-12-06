@@ -96,14 +96,17 @@ def setup_world_sky(env_name: str) -> None:
         bg.inputs["Color"].default_value = (0.008, 0.012, 0.028, 1.0)
         bg.inputs["Strength"].default_value = 0.6
     elif env_name == "anatomical_interior":
-        bg.inputs["Color"].default_value = (0.14, 0.04, 0.05, 1.0)
-        bg.inputs["Strength"].default_value = 0.9
+        bg.inputs["Color"].default_value = (0.04, 0.012, 0.022, 1.0)
+        bg.inputs["Strength"].default_value = 0.45
+    elif env_name == "airplane_cabin":
+        bg.inputs["Color"].default_value = (0.12, 0.24, 0.42, 1.0)
+        bg.inputs["Strength"].default_value = 0.28
     else:
         sky = nt.nodes.new("ShaderNodeTexSky")
         sky.sky_type = "NISHITA"
         sky.sun_elevation = math.radians(28 if env_name == "historical_courtyard" else 36)
         sky.sun_rotation = math.radians(42)
-        bg.inputs["Strength"].default_value = 0.55 if env_name == "airplane_cabin" else 0.75
+        bg.inputs["Strength"].default_value = 0.75
         nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
 
 
@@ -111,60 +114,60 @@ def build_airplane_cabin() -> dict[str, Any]:
     """Detailed commercial airplane cabin: seats, windows, clouds outside, bins, tray table & headphones."""
     setup_world_sky("airplane_cabin")
 
-    carpet_mat = _env_material("CabinCarpet", (0.09, 0.14, 0.24, 1.0), roughness=0.92, bump_scale=120.0, bump_strength=0.18)
-    wall_mat = _env_material("CabinWall", (0.86, 0.87, 0.89, 1.0), roughness=0.38, bump_scale=40.0, bump_strength=0.03)
-    seat_mat = _env_material("CabinSeatFabric", (0.12, 0.25, 0.48, 1.0), roughness=0.82, bump_scale=150.0, bump_strength=0.14)
-    trim_mat = _env_material("CabinTrimDark", (0.16, 0.18, 0.22, 1.0), roughness=0.45, metallic=0.25)
-    tray_mat = _env_material("TrayPlastic", (0.82, 0.83, 0.85, 1.0), roughness=0.32)
-    win_glow = _env_material("WindowDaylight", (0.65, 0.86, 1.0, 1.0), emission=(0.75, 0.90, 1.0, 1.0), emission_strength=3.2)
-    led_mat = _env_material("CabinCeilingLED", (1.0, 0.96, 0.88, 1.0), emission=(1.0, 0.95, 0.86, 1.0), emission_strength=4.5)
-    cloud_mat = _env_material("ExteriorCloud", (0.98, 0.98, 1.0, 1.0), roughness=0.9, emission=(0.8, 0.88, 1.0, 1.0), emission_strength=0.6)
+    carpet_mat = _env_material("CabinCarpet", (0.06, 0.09, 0.16, 1.0), roughness=0.92, bump_scale=120.0, bump_strength=0.18)
+    wall_mat = _env_material("CabinWall", (0.34, 0.38, 0.45, 1.0), roughness=0.42, bump_scale=40.0, bump_strength=0.04)
+    seat_mat = _env_material("CabinSeatFabric", (0.09, 0.18, 0.38, 1.0), roughness=0.80, bump_scale=150.0, bump_strength=0.14)
+    trim_mat = _env_material("CabinTrimDark", (0.10, 0.12, 0.16, 1.0), roughness=0.45, metallic=0.3)
+    tray_mat = _env_material("TrayPlastic", (0.58, 0.60, 0.64, 1.0), roughness=0.32)
+    win_glow = _env_material("WindowDaylight", (0.22, 0.56, 0.96, 1.0), emission=(0.24, 0.58, 0.96, 1.0), emission_strength=1.4)
+    led_mat = _env_material("CabinCeilingLED", (1.0, 0.92, 0.78, 1.0), emission=(1.0, 0.90, 0.75, 1.0), emission_strength=2.2)
+    cloud_mat = _env_material("ExteriorCloud", (0.95, 0.96, 1.0, 1.0), roughness=0.9, emission=(0.75, 0.85, 0.98, 1.0), emission_strength=0.7)
 
     # Cabin Floor & Ceiling
     _add_box("CabinFloor", (0.0, 0.0, -0.05), (1.8, 3.2, 0.05), carpet_mat)
     _add_box("CabinCeiling", (0.0, 0.0, 2.35), (1.7, 3.2, 0.06), wall_mat)
 
-    # Fuselage Side Walls (with window cutouts simulated via framed backlit window panels)
+    # Fuselage Side & Back Walls
     _add_box("CabinWall_Right", (1.15, 0.0, 1.15), (0.08, 3.2, 1.2), wall_mat)
-    _add_box("CabinWall_Left", (-1.15, 0.0, 1.15), (0.08, 3.2, 1.2), wall_mat)
+    _add_box("CabinWall_Left", (-1.35, 0.0, 1.15), (0.08, 3.2, 1.2), wall_mat)
     _add_box("CabinBulkheadBack", (0.0, 2.4, 1.15), (1.4, 0.08, 1.2), wall_mat)
 
     # Overhead Luggage Bins + Warm LED Strip
-    for sx in (-0.82, 0.82):
+    for sx in (-0.95, 0.82):
         _add_box(f"OverheadBin_{sx}", (sx, 0.0, 2.02), (0.36, 3.0, 0.28), wall_mat)
         _add_box(f"CabinLED_{sx}", (sx * 0.65, 0.0, 2.28), (0.04, 2.8, 0.02), led_mat)
 
     # 3 Oval Passenger Windows on Right Fuselage Wall + Clouds outside
-    for wi, wy in enumerate([-0.75, 0.20, 1.15]):
-        _add_box(f"WindowFrame_{wi}", (1.05, wy, 1.18), (0.04, 0.24, 0.28), trim_mat)
-        _add_box(f"WindowSkyPane_{wi}", (1.03, wy, 1.18), (0.02, 0.20, 0.24), win_glow)
-        bpy.ops.mesh.primitive_uv_sphere_add(location=(1.8, wy + 0.1, 1.08), segments=14, ring_count=10)
+    for wi, wy in enumerate([-0.65, 0.22, 1.10]):
+        _add_box(f"WindowFrame_{wi}", (1.05, wy, 1.18), (0.04, 0.24, 0.30), trim_mat)
+        _add_box(f"WindowSkyPane_{wi}", (1.03, wy, 1.18), (0.02, 0.20, 0.26), win_glow)
+        bpy.ops.mesh.primitive_uv_sphere_add(location=(1.00, wy + 0.02, 1.05), segments=14, ring_count=10)
         cl = bpy.context.active_object
         cl.name = f"ExteriorCloud_{wi}"
-        cl.scale = (0.15, 0.45, 0.16)
+        cl.scale = (0.02, 0.14, 0.06)
         bpy.ops.object.shade_smooth()
         cl.data.materials.append(cloud_mat)
 
-    # Passenger Seat Rows (Hero row at y=0.20, forward row at y=-0.78)
-    for row_idx, sy in enumerate([0.22, -0.78]):
-        for col_idx, sx in enumerate([0.05, 0.62]):
-            prefix = f"Seat_r{row_idx}_c{col_idx}"
-            _add_box(f"{prefix}_Base", (sx, sy, 0.42), (0.24, 0.24, 0.07), seat_mat)
-            _add_box(f"{prefix}_Back", (sx, sy + 0.20, 0.84), (0.24, 0.06, 0.40), seat_mat, rot=(math.radians(-8), 0.0, 0.0))
-            _add_box(f"{prefix}_Headrest", (sx, sy + 0.23, 1.16), (0.16, 0.05, 0.10), trim_mat)
-            for arm_x in (-0.23, 0.23):
-                _add_box(f"{prefix}_Arm_{arm_x}", (sx + arm_x, sy + 0.04, 0.60), (0.03, 0.20, 0.03), trim_mat)
+    # Hero Row (y=0.25) + Window-side Next Row Forward (y=-1.05, offset clear of camera path!)
+    seat_positions = [(0.05, 0.25), (0.62, 0.25), (0.62, -1.05)]
+    for idx, (sx, sy) in enumerate(seat_positions):
+        prefix = f"Seat_{idx}"
+        _add_box(f"{prefix}_Base", (sx, sy, 0.40), (0.23, 0.22, 0.07), seat_mat)
+        _add_box(f"{prefix}_Back", (sx, sy + 0.18, 0.84), (0.23, 0.06, 0.42), seat_mat, rot=(math.radians(-8), 0.0, 0.0))
+        _add_box(f"{prefix}_Headrest", (sx, sy + 0.21, 1.18), (0.16, 0.05, 0.10), trim_mat)
+        for arm_x in (-0.23, 0.23):
+            _add_box(f"{prefix}_Arm_{arm_x}", (sx + arm_x, sy + 0.02, 0.58), (0.03, 0.19, 0.03), trim_mat)
 
-    # Open Tray Table in front of Hero Seat (sx=0.05, y=-0.36, z=0.72)
-    _add_box("HeroTrayTable", (0.05, -0.36, 0.72), (0.22, 0.15, 0.015), tray_mat)
+    # Open Tray Table in front of Hero Seat (unobstructed from aisle camera)
+    _add_box("HeroTrayTable", (0.05, -0.32, 0.70), (0.22, 0.15, 0.015), tray_mat)
 
-    # Interactive Props: Detailed Over-Ear Headphones + Pressure Water Bottle on Tray Table
-    hp_mat = _env_material("PropHeadphones", (0.14, 0.16, 0.20, 1.0), roughness=0.25, metallic=0.65)
-    hp_accent = _env_material("PropHeadphoneAccent", (0.0, 0.78, 0.95, 1.0), roughness=0.2, emission=(0.0, 0.6, 0.85, 1.0), emission_strength=1.2)
+    # Interactive Props: Detailed Over-Ear Headphones on Tray Table
+    hp_mat = _env_material("PropHeadphones", (0.12, 0.14, 0.18, 1.0), roughness=0.25, metallic=0.65)
+    hp_accent = _env_material("PropHeadphoneAccent", (0.0, 0.78, 0.95, 1.0), roughness=0.2, emission=(0.0, 0.65, 0.90, 1.0), emission_strength=1.5)
 
     hp_root = bpy.data.objects.new("InteractiveProp", None)
     bpy.context.collection.objects.link(hp_root)
-    hp_root.location = (0.05, -0.34, 0.84)
+    hp_root.location = (0.05, -0.30, 0.78)
 
     bpy.ops.mesh.primitive_torus_add(location=(0.0, 0.0, 0.06), major_radius=0.11, minor_radius=0.016)
     band = bpy.context.active_object
@@ -181,22 +184,29 @@ def build_airplane_cabin() -> dict[str, Any]:
         bpy.ops.object.shade_smooth()
         cup.data.materials.append(hp_accent if sx > 0 else hp_mat)
 
-    # Cabin Lighting (Window Portal Light + Overhead Warm Cabin Key)
-    bpy.ops.object.light_add(type="AREA", location=(0.95, 0.1, 1.25), rotation=(0.0, math.radians(78), 0.0))
+    # Cinematic 3-Point Cabin Lighting (calibrated so skin & seats keep rich contrast)
+    bpy.ops.object.light_add(type="AREA", location=(0.92, -0.15, 1.32), rotation=(math.radians(15), math.radians(74), 0.0))
     win_light = bpy.context.active_object
     win_light.name = "WindowKeyLight"
-    win_light.data.energy = 160.0
-    win_light.data.size = 0.85
-    win_light.data.color = (0.85, 0.94, 1.0)
+    win_light.data.energy = 42.0
+    win_light.data.size = 0.75
+    win_light.data.color = (0.78, 0.90, 1.0)
 
-    bpy.ops.object.light_add(type="AREA", location=(-0.3, -0.8, 2.15), rotation=(math.radians(32), 0.0, 0.0))
+    bpy.ops.object.light_add(type="AREA", location=(-0.55, -0.75, 1.95), rotation=(math.radians(48), 0.0, math.radians(-22)))
     overhead = bpy.context.active_object
     overhead.name = "CabinOverheadFill"
-    overhead.data.energy = 110.0
-    overhead.data.size = 1.4
-    overhead.data.color = (1.0, 0.95, 0.88)
+    overhead.data.energy = 32.0
+    overhead.data.size = 1.1
+    overhead.data.color = (1.0, 0.90, 0.78)
 
-    return {"hero_pose": "seated_cabin", "hero_loc": (0.05, 0.12, 0.0), "prop_obj": hp_root}
+    bpy.ops.object.light_add(type="AREA", location=(-0.75, 0.65, 1.45), rotation=(math.radians(-30), math.radians(-60), 0.0))
+    rim = bpy.context.active_object
+    rim.name = "CabinRimLight"
+    rim.data.energy = 26.0
+    rim.data.size = 0.8
+    rim.data.color = (0.45, 0.75, 1.0)
+
+    return {"hero_pose": "seated_cabin", "hero_loc": (0.05, 0.18, 0.0), "prop_obj": hp_root}
 
 
 def build_modern_room() -> dict[str, Any]:
@@ -253,62 +263,92 @@ def build_modern_room() -> dict[str, Any]:
 
 
 def build_anatomical_interior() -> dict[str, Any]:
-    """Detailed 3D biological cutaway: sculpted tissue chamber, translucent eardrum/nerve pathways."""
+    """True 3D open-front cutaway: ear canal, bulging translucent eardrum, ossicles & Eustachian tube."""
     setup_world_sky("anatomical_interior")
 
-    tissue_mat = _env_material("TissueWallMat", (0.72, 0.22, 0.26, 1.0), roughness=0.38, subsurface=0.35, bump_scale=28.0, bump_strength=0.18)
-    membrane_mat = _env_material("MembraneMat", (0.92, 0.72, 0.65, 1.0), roughness=0.22, subsurface=0.4, alpha=0.72)
-    nerve_mat = _env_material("NeuralSignalMat", (0.0, 0.88, 1.0, 1.0), emission=(0.0, 0.88, 1.0, 1.0), emission_strength=3.5)
-    pressure_mat = _env_material("PressureParticleMat", (1.0, 0.65, 0.15, 1.0), emission=(1.0, 0.65, 0.15, 1.0), emission_strength=3.0)
+    tissue_mat = _env_material("TissueWallMat", (0.48, 0.12, 0.16, 1.0), roughness=0.45, subsurface=0.18, bump_scale=24.0, bump_strength=0.16)
+    rim_cut_mat = _env_material("TissueCutRimMat", (0.72, 0.28, 0.28, 1.0), roughness=0.55)
+    membrane_mat = _env_material("MembraneMat", (0.95, 0.74, 0.58, 1.0), roughness=0.22, subsurface=0.25, emission=(0.85, 0.45, 0.30, 1.0), emission_strength=0.35, alpha=0.78)
+    bone_mat = _env_material("OssicleBoneMat", (0.92, 0.88, 0.78, 1.0), roughness=0.36, subsurface=0.1)
+    nerve_mat = _env_material("NeuralSignalMat", (0.0, 0.85, 1.0, 1.0), emission=(0.0, 0.88, 1.0, 1.0), emission_strength=3.0)
+    pressure_mat = _env_material("PressureParticleMat", (1.0, 0.55, 0.12, 1.0), emission=(1.0, 0.58, 0.12, 1.0), emission_strength=2.6)
 
-    # Curved organic tunnel / ear-canal & inner chamber cutaway
-    bpy.ops.mesh.primitive_cylinder_add(location=(0.0, 0.5, 1.1), rotation=(0.0, math.radians(90), 0.0), radius=1.25, depth=3.6, vertices=32)
-    tunnel = bpy.context.active_object
-    tunnel.name = "AnatomyChamber"
+    # Open-front (C-shaped cutaway) Ear Canal & Middle-Ear Chamber (camera at -Y sees straight inside!)
+    for arc_idx in range(9):
+        ang = math.radians(-55 + arc_idx * 24)  # Back (+Y), Top (+Z), Bottom (-Z) ONLY — front (-Y) stays completely open!
+        cy = 0.18 + math.cos(ang) * 0.62
+        cz = 1.10 + math.sin(ang) * 0.62
+        _add_box(f"AnatomyWallArc_{arc_idx}", (0.0, cy, cz), (1.35, 0.16, 0.16), tissue_mat, rot=(ang, 0.0, 0.0))
+
+    # Cutaway cross-section rim framing the canal & eardrum
+    bpy.ops.mesh.primitive_torus_add(location=(0.0, 0.02, 1.10), rotation=(0.0, math.radians(90), 0.0), major_radius=0.52, minor_radius=0.045)
+    eardrum_rim = bpy.context.active_object
+    eardrum_rim.name = "EardrumAnnulus"
     bpy.ops.object.shade_smooth()
-    tunnel.data.materials.append(tissue_mat)
+    eardrum_rim.data.materials.append(rim_cut_mat)
 
-    # Translucent Eardrum / Cutaway Membrane Disc in center
-    bpy.ops.mesh.primitive_cylinder_add(location=(0.0, 0.0, 1.1), rotation=(0.0, math.radians(90), 0.0), radius=0.48, depth=0.04, vertices=36)
+    # Tilted Translucent Eardrum (Tympanic Membrane) right at x=0 facing -Y/+X
+    bpy.ops.mesh.primitive_cone_add(location=(0.02, 0.02, 1.10), rotation=(0.0, math.radians(90), 0.0), radius1=0.49, radius2=0.04, depth=0.14, vertices=36)
     eardrum = bpy.context.active_object
     eardrum.name = "CutawayMembrane"
     bpy.ops.object.shade_smooth()
     eardrum.data.materials.append(membrane_mat)
 
-    # Glowing neural / vascular pathways
-    for i in range(4):
-        bpy.ops.mesh.primitive_torus_add(
-            location=(0.0, 0.15, 1.1 + (i - 1.5) * 0.28),
-            rotation=(math.radians(82), 0.0, 0.0),
-            major_radius=0.58 + (i % 2) * 0.14,
-            minor_radius=0.02,
-        )
-        path = bpy.context.active_object
-        path.name = f"NeuralPath_{i}"
+    # Middle-Ear Ossicle Bones (Malleus, Incus, Stapes stylized chain behind eardrum)
+    for bi, (bx, by, bz, brot, bscale) in enumerate([
+        (0.18, 0.06, 1.18, (0.0, 0.5, 0.0), (0.035, 0.035, 0.14)),
+        (0.32, 0.08, 1.24, (0.2, -0.4, 0.0), (0.04, 0.04, 0.12)),
+        (0.46, 0.06, 1.12, (0.0, 1.2, 0.0), (0.03, 0.03, 0.10)),
+    ]):
+        bpy.ops.mesh.primitive_cylinder_add(location=(bx, by, bz), rotation=brot, radius=1.0, depth=1.0, vertices=14)
+        oss = bpy.context.active_object
+        oss.name = f"Ossicle_{bi}"
+        oss.scale = bscale
         bpy.ops.object.shade_smooth()
-        path.data.materials.append(nerve_mat)
+        oss.data.materials.append(bone_mat)
 
-    # Animated Pressure / Air Molecules on left vs right of membrane
+    # Eustachian Tube curving downward to equalize air pressure
+    bpy.ops.mesh.primitive_cylinder_add(location=(0.56, 0.06, 0.68), rotation=(0.0, math.radians(-24), 0.0), radius=0.095, depth=0.68, vertices=20)
+    tube = bpy.context.active_object
+    tube.name = "EustachianTube"
+    bpy.ops.object.shade_smooth()
+    tube.data.materials.append(rim_cut_mat)
+
+    # Glowing Cochlea Spiral + Neural Pathways on Right
+    bpy.ops.mesh.primitive_torus_add(location=(0.72, 0.12, 1.12), rotation=(math.radians(78), 0.0, 0.0), major_radius=0.18, minor_radius=0.035)
+    cochlea = bpy.context.active_object
+    cochlea.name = "CochleaSpiral"
+    bpy.ops.object.shade_smooth()
+    cochlea.data.materials.append(nerve_mat)
+
+    # Animated High-Pressure (Amber Left) & Equalizing Air (Cyan Right) Molecules
     molecules = bpy.data.objects.new("InteractiveProp", None)
     bpy.context.collection.objects.link(molecules)
-    molecules.location = (0.0, -0.2, 1.1)
+    molecules.location = (0.0, -0.10, 1.10)
     for mi in range(14):
         side = -1.0 if mi < 7 else 1.0
-        mx = side * (0.28 + (mi % 7) * 0.11)
-        mz = math.sin(mi * 1.4) * 0.25
-        bpy.ops.mesh.primitive_uv_sphere_add(location=(mx, -0.15 + (mi % 3) * 0.1, mz), radius=0.045, segments=14, ring_count=10)
+        mx = side * (0.22 + (mi % 7) * 0.11)
+        mz = ((mi % 5) - 2) * 0.12
+        bpy.ops.mesh.primitive_uv_sphere_add(location=(mx, -0.08 + (mi % 3) * 0.07, mz), radius=0.048, segments=16, ring_count=12)
         mol = bpy.context.active_object
         mol.name = f"Molecule_{mi}"
         mol.parent = molecules
         bpy.ops.object.shade_smooth()
         mol.data.materials.append(pressure_mat if side < 0 else nerve_mat)
 
-    bpy.ops.object.light_add(type="AREA", location=(0.0, -2.5, 1.6), rotation=(math.radians(78), 0.0, 0.0))
+    bpy.ops.object.light_add(type="AREA", location=(-0.5, -2.0, 1.55), rotation=(math.radians(72), 0.0, math.radians(-14)))
     key = bpy.context.active_object
     key.name = "AnatomyKey"
-    key.data.energy = 260.0
-    key.data.size = 1.8
-    key.data.color = (1.0, 0.92, 0.90)
+    key.data.energy = 85.0
+    key.data.size = 1.4
+    key.data.color = (1.0, 0.92, 0.88)
+
+    bpy.ops.object.light_add(type="AREA", location=(0.9, -1.6, 1.7), rotation=(math.radians(60), 0.0, math.radians(26)))
+    rim = bpy.context.active_object
+    rim.name = "AnatomyRim"
+    rim.data.energy = 60.0
+    rim.data.size = 1.1
+    rim.data.color = (0.4, 0.85, 1.0)
 
     return {"hero_pose": "none", "hero_loc": (0.0, 0.0, 0.0), "prop_obj": molecules}
 

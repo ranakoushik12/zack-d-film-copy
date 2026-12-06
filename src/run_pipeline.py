@@ -14,7 +14,7 @@ from src.generate_script import generate_script, sync_script_data_from_markdown
 from src.generate_subtitles import generate_subtitles
 from src.generate_voice import generate_voiceover
 from src.quality_check import run_quality_check
-from src.render_video import render_all_scenes
+from src.render_video import render_all_scenes, render_keyframe_checks
 from src.research import research_topic
 from src.synchronize_audio import synchronize_audio
 
@@ -23,7 +23,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the Automated 3D Video Factory pipeline.")
     parser.add_argument(
         "--mode",
-        choices=["full_pipeline", "script_and_voice_only", "from_script_md"],
+        choices=["full_pipeline", "script_and_voice_only", "from_script_md", "keyframe_check"],
         default="full_pipeline",
         help="Execution mode for the pipeline.",
     )
@@ -64,6 +64,12 @@ def main() -> None:
 
     print("=== Step 8: Animate 3D scenes & cameras ===")
     animate_scenes(cfg)
+
+    if args.mode == "keyframe_check":
+        print("=== Step 9: Render fast look-dev keyframe checks ===")
+        checks = render_keyframe_checks(cfg)
+        print(f"=== KEYFRAME CHECK COMPLETE in {time.time() - t0:.1f}s ({len(checks)} PNGs) ===")
+        return
 
     print("=== Step 9: Render 3D scenes on CPU ===")
     render_all_scenes(cfg)

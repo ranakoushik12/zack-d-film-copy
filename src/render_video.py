@@ -221,6 +221,48 @@ def _render_via_blender(
     return clips
 
 
+def render_keyframe_checks(cfg: dict[str, Any] | None = None) -> list[Path]:
+    """Render 2 look-dev keyframes per Blender scene into output/keyframe_checks/ for fast visual QA."""
+    cfg = cfg or load_config()
+    if not OUTPUT_SCENE_TIMINGS.exists():
+        raise FileNotFoundError("Missing output/scene_timings.json. Run synchronize_audio.py first.")
+    timings = json.loads(OUTPUT_SCENE_TIMINGS.read_text(encoding="utf-8"))
+    width = int(cfg["resolution"]["width"])
+    height = int(cfg["resolution"]["height"])
+    fps = int(cfg["fps"])
+    quality = cfg["rendering_quality"]
+    engine = cfg["blender_engine"]
+    profile_name = cfg.get("quality_profile", "preview")
+    profile = cfg.get("quality_profiles", {}).get(profile_name, {})
+    samples = int(profile.get("cycles_samples", 6))
+    blender_bin = find_blender_executable()
+
+    checks_dir = PROJECT_ROOT / "output" / "keyframe_checks"
+    if checks_dir.exists():
+        shutil.rmtree(checks_dir)
+    checks_dir.mkdir(parents=True, exist_ok=True)
+
+    rendered: list[Path] = []
+    for scene in timings["scenes"]:
+        idx = int(scene["scene_number"])
+        fc = max(10, int(scene["frame_count"]))
+        anim_blend = SCENES_DIR / f"scene_{idx:02d}_anim.blend"
+        scene_out = checks_dir / f"scene_{idx:02d}"
+        scene_out.mkdir(parents=True, exist_ok=True)
+        for frame_num in (max(2, fc // 4), max(4, (3 * fc) // 4)):
+            cmd = [
+                blender_bin, "-b", str(anim_blend), "-P", str(BLENDER_SCRIPT), "--",
+                "render", "--frames-dir", str(scene_out), "--quality", quality,
+                "--engine", engine, "--width", str(width), "--height", str(height),
+                "--fps", str(fps), "--samples", str(samples), "--single-frame", str(frame_num),
+            ]
+            subprocess.run(cmd, check=True)
+            img = scene_out / f"check_{frame_num:05d}.png"
+            if img.exists():
+                rendered.append(img)
+    return rendered
+
+
 def render_all_scenes(cfg: dict[str, Any] | None = None) -> list[Path]:
     """Render each animated scene on CPU and encode to an H.264 clip."""
     cfg = cfg or load_config()
