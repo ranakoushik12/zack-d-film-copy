@@ -14,7 +14,7 @@
     "preview": {
       "width": 540,
       "height": 960,
-      "fps": 18,
+      "fps": 16,
       "cycles_samples": 6,
       "use_compositor": false
     },
