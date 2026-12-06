@@ -411,11 +411,14 @@ def _build_sculpted_head(
         if v.co.y < -0.02 and v.co.z < 0.045:
             v.co.y += 0.055 * (1.0 - max(0.0, (v.co.z + 0.06) / 0.11))
             v.co.z = max(v.co.z, 0.032)
-        # Sculpted swept fringe wave across brow
+        # Sculpted swept fringe wave across brow & neat temple sideburns
         if v.co.y < -0.055 and 0.045 < v.co.z < 0.115:
-            wave = 0.012 * math.sin(v.co.x * 26.0 + 0.8) + 0.014 * max(0.0, 1.0 - abs(v.co.x - 0.015) / 0.11)
+            wave = 0.010 * math.sin(v.co.x * 24.0 + 0.8) + 0.012 * max(0.0, 1.0 - abs(v.co.x - 0.015) / 0.11)
             v.co.y -= wave
-            v.co.z += 0.008 * max(0.0, 1.0 - abs(v.co.x - 0.02) / 0.10)
+            v.co.z += 0.006 * max(0.0, 1.0 - abs(v.co.x - 0.02) / 0.10)
+        # Taper temples softly into head instead of a sharp horizontal rim
+        if -0.04 < v.co.y < 0.03 and abs(v.co.x) > 0.085 and v.co.z < 0.03:
+            v.co.x *= 0.96
         # Subtle back/side thickness
         if v.co.y > 0.02 and v.co.z < -0.02:
             v.co.y += 0.012
@@ -542,22 +545,22 @@ def build_hero_character(out_blend: Path | None = None) -> bpy.types.Object:
     neck = _make_capsule_limb("HeroNeck", (0.0, 0.005, 1.37), (0.0, 0.005, 1.50), 0.052, 0.046, skin_mat, rings=6, segments=20)
     _assign_z_split_weights(neck, armature, "Chest", "Head", split_z=1.45, blend=0.04)
 
-    # Torso T-Shirt & Open Jacket with integrated shoulders/collar (no floating torus!)
-    torso = _make_capsule_limb("HeroTorsoTee", (0.0, 0.0, 0.98), (0.0, 0.0, 1.38), 0.125, 0.145, tee_mat, rings=10, segments=24)
-    torso.scale = (1.15, 0.72, 1.0)
+    # Torso T-Shirt & Open Jacket (offset cleanly in X/Y to prevent coplanar z-fighting)
+    torso = _make_capsule_limb("HeroTorsoTee", (0.0, 0.004, 0.98), (0.0, 0.004, 1.38), 0.122, 0.136, tee_mat, rings=10, segments=24)
+    torso.scale = (1.10, 0.68, 1.0)
     bpy.context.view_layer.objects.active = torso
     bpy.ops.object.transform_apply(scale=True)
     _assign_z_split_weights(torso, armature, "Spine", "Chest", split_z=1.24)
 
-    for side, sx in [("L", -0.095), ("R", 0.095)]:
-        panel = _make_capsule_limb(f"HeroJacketPanel_{side}", (sx, -0.004, 0.98), (sx * 1.15, 0.002, 1.39), 0.068, 0.082, jacket_mat, rings=10, segments=18)
-        panel.scale = (1.05, 1.25, 1.0)
+    for side, sx in [("L", -0.108), ("R", 0.108)]:
+        panel = _make_capsule_limb(f"HeroJacketPanel_{side}", (sx, -0.010, 0.98), (sx * 1.08, -0.004, 1.39), 0.068, 0.080, jacket_mat, rings=10, segments=18)
+        panel.scale = (1.02, 1.22, 1.0)
         bpy.context.view_layer.objects.active = panel
         bpy.ops.object.transform_apply(scale=True)
         _assign_z_split_weights(panel, armature, "Spine", "Chest", split_z=1.24)
 
-    jacket_back = _make_capsule_limb("HeroJacketBack", (0.0, 0.032, 0.99), (0.0, 0.025, 1.40), 0.128, 0.155, jacket_mat, rings=10, segments=24)
-    jacket_back.scale = (1.15, 0.65, 1.0)
+    jacket_back = _make_capsule_limb("HeroJacketBack", (0.0, 0.036, 0.99), (0.0, 0.030, 1.40), 0.128, 0.152, jacket_mat, rings=10, segments=24)
+    jacket_back.scale = (1.16, 0.64, 1.0)
     bpy.context.view_layer.objects.active = jacket_back
     bpy.ops.object.transform_apply(scale=True)
     _assign_z_split_weights(jacket_back, armature, "Spine", "Chest", split_z=1.24)
@@ -588,11 +591,14 @@ def build_hero_character(out_blend: Path | None = None) -> bpy.types.Object:
 
         _build_hand_with_fingers(side, sign * 0.25, 0.88, skin_mat, armature)
 
-        # Continuous Legs (Thigh -> Knee Overlap -> Shin -> Sneaker grounded at z=0)
+        # Continuous Legs (Thigh -> smooth Knee Sphere -> Shin -> Sneaker grounded at z=0)
         thigh = _make_capsule_limb(f"HeroThigh_{side}", (sign * 0.10, 0.0, 0.90), (sign * 0.10, 0.0, 0.50), 0.078, 0.060, jeans_mat)
         _assign_all_to_bone(thigh, armature, f"Thigh_{side}")
 
-        shin = _make_capsule_limb(f"HeroShin_{side}", (sign * 0.10, 0.0, 0.50), (sign * 0.10, 0.0, 0.08), 0.058, 0.042, jeans_mat)
+        knee_cap = _make_smooth_mesh(f"HeroKnee_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.10, 0.0, 0.50), (0.061, 0.061, 0.061), jeans_mat, subsurf_levels=0, segments=16, ring_count=12)
+        _assign_z_split_weights(knee_cap, armature, f"Shin_{side}", f"Thigh_{side}", split_z=0.50, blend=0.04)
+
+        shin = _make_capsule_limb(f"HeroShin_{side}", (sign * 0.10, 0.0, 0.50), (sign * 0.10, 0.0, 0.08), 0.056, 0.042, jeans_mat)
         _assign_all_to_bone(shin, armature, f"Shin_{side}")
 
         shoe = _make_smooth_mesh(f"HeroShoe_{side}", bpy.ops.mesh.primitive_uv_sphere_add, (sign * 0.10, -0.045, 0.052), (0.058, 0.115, 0.042), shoe_mat, subsurf_levels=0, segments=18, ring_count=12)

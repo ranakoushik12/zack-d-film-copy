@@ -178,13 +178,13 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 1. Animate Rigged Character (Posture, Limbs, 5-Finger Curl, Head & Facial Shape Keys)
     if rig:
         if env_name == "airplane_cabin":
-            # Seated posture aligned cleanly onto Hero Seat cushion (y=0.25, z=0.40)
+            # Seated posture (hero_loc world Z=-0.44 already aligns Pelvis onto seat base!)
             for f in (f0, f_mid, f1):
-                _key_pose_bone(rig, "Pelvis", f, (0.0, 0.0, 0.0), loc=(0.0, 0.04, -0.45))
-                _key_pose_bone(rig, "Thigh_L", f, (-84.0, 0.0, 4.0))
-                _key_pose_bone(rig, "Thigh_R", f, (-84.0, 0.0, -4.0))
-                _key_pose_bone(rig, "Shin_L", f, (84.0, 0.0, 0.0))
-                _key_pose_bone(rig, "Shin_R", f, (84.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Pelvis", f, (0.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Thigh_L", f, (-86.0, 0.0, 4.0))
+                _key_pose_bone(rig, "Thigh_R", f, (-86.0, 0.0, -4.0))
+                _key_pose_bone(rig, "Shin_L", f, (86.0, 0.0, 0.0))
+                _key_pose_bone(rig, "Shin_R", f, (86.0, 0.0, 0.0))
 
             if action == "expression_ear_react":
                 # Hand lifts to ear/jaw as ears pop + surprised expression
@@ -255,13 +255,19 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 2. Object Interaction Keyframes
     if prop:
         if env_name == "airplane_cabin" and action != "expression_ear_react":
-            # Headphones lifted from tray table toward character's head/ears
-            prop.location = (0.05, -0.30, 0.78)
+            # Headphones lifted smoothly from tray table toward passenger's hands/head
+            prop.location = (0.05, -0.32, 0.74)
+            prop.rotation_euler = (math.radians(78), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f0)
-            prop.location = (0.05, -0.10, 0.96)
+            prop.keyframe_insert(data_path="rotation_euler", frame=f0)
+            prop.location = (0.05, -0.18, 0.94)
+            prop.rotation_euler = (math.radians(32), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f_mid)
-            prop.location = (0.05, 0.08, 1.06)
+            prop.keyframe_insert(data_path="rotation_euler", frame=f_mid)
+            prop.location = (0.05, 0.02, 1.08)
+            prop.rotation_euler = (math.radians(8), 0.0, 0.0)
             prop.keyframe_insert(data_path="location", frame=f1)
+            prop.keyframe_insert(data_path="rotation_euler", frame=f1)
         elif env_name == "anatomical_interior":
             # Air pressure molecules push against eardrum and then equalize
             for obj in bpy.data.objects:
@@ -290,23 +296,23 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     # 3. Dynamic Camera Choreography & Focus Target (100% unobstructed angles)
     if cam and target:
         if env_name == "airplane_cabin" and action == "expression_ear_react":
-            # Unobstructed aisle 3/4 close-up reaction push-in (face + raised hand + blue window)
-            target.location = (0.06, 0.14, 1.10)
-            cam.data.lens = 42.0
-            cam.data.dof.aperture_fstop = 4.0
-            cam_start, cam_end = (-0.42, -0.74, 1.26), (-0.28, -0.58, 1.18)
+            # Unobstructed aisle 3/4 close-up reaction push-in (face at z=1.12 + raised hand + blue window)
+            target.location = (0.06, 0.20, 1.06)
+            cam.data.lens = 40.0
+            cam.data.dof.aperture_fstop = 4.2
+            cam_start, cam_end = (-0.40, -0.72, 1.22), (-0.26, -0.54, 1.14)
         elif env_name == "airplane_cabin":
             # Unobstructed cabin aisle medium shot framing passenger, tray headphones & window
-            target.location = (0.12, 0.08, 1.02)
-            cam.data.lens = 34.0
-            cam.data.dof.aperture_fstop = 4.8
-            cam_start, cam_end = (-0.64, -1.06, 1.36), (-0.40, -0.82, 1.22)
+            target.location = (0.14, 0.16, 0.96)
+            cam.data.lens = 32.0
+            cam.data.dof.aperture_fstop = 5.0
+            cam_start, cam_end = (-0.64, -1.12, 1.32), (-0.42, -0.86, 1.18)
         elif env_name == "anatomical_interior":
             # Open-front cutaway view showing eardrum, ossicles, Eustachian tube & air molecules
-            target.location = (0.12, 0.02, 1.08)
-            cam.data.lens = 38.0
-            cam.data.dof.aperture_fstop = 4.5
-            cam_start, cam_end = (-0.26, -2.02, 1.16), (0.18, -1.56, 1.10)
+            target.location = (0.06, 0.02, 1.08)
+            cam.data.lens = 35.0
+            cam.data.dof.aperture_fstop = 4.8
+            cam_start, cam_end = (-0.16, -2.28, 1.14), (0.08, -1.96, 1.10)
         else:
             target.location = (0.0, 0.0, 1.28)
             cam.data.lens = 40.0

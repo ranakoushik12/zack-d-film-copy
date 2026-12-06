@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import bmesh
 import bpy
 
 
@@ -167,7 +168,9 @@ def build_airplane_cabin() -> dict[str, Any]:
 
     hp_root = bpy.data.objects.new("InteractiveProp", None)
     bpy.context.collection.objects.link(hp_root)
-    hp_root.location = (0.05, -0.30, 0.78)
+    hp_root.location = (0.05, -0.32, 0.74)
+    hp_root.scale = (0.56, 0.56, 0.56)
+    hp_root.rotation_euler = (math.radians(78), 0.0, 0.0)
 
     bpy.ops.mesh.primitive_torus_add(location=(0.0, 0.0, 0.06), major_radius=0.11, minor_radius=0.016)
     band = bpy.context.active_object
@@ -206,7 +209,7 @@ def build_airplane_cabin() -> dict[str, Any]:
     rim.data.size = 0.8
     rim.data.color = (0.45, 0.75, 1.0)
 
-    return {"hero_pose": "seated_cabin", "hero_loc": (0.05, 0.18, 0.0), "prop_obj": hp_root}
+    return {"hero_pose": "seated_cabin", "hero_loc": (0.05, 0.22, -0.44), "prop_obj": hp_root}
 
 
 def build_modern_room() -> dict[str, Any]:
@@ -273,12 +276,40 @@ def build_anatomical_interior() -> dict[str, Any]:
     nerve_mat = _env_material("NeuralSignalMat", (0.0, 0.85, 1.0, 1.0), emission=(0.0, 0.88, 1.0, 1.0), emission_strength=3.0)
     pressure_mat = _env_material("PressureParticleMat", (1.0, 0.55, 0.12, 1.0), emission=(1.0, 0.58, 0.12, 1.0), emission_strength=2.6)
 
-    # Open-front (C-shaped cutaway) Ear Canal & Middle-Ear Chamber (camera at -Y sees straight inside!)
-    for arc_idx in range(9):
-        ang = math.radians(-55 + arc_idx * 24)  # Back (+Y), Top (+Z), Bottom (-Z) ONLY — front (-Y) stays completely open!
-        cy = 0.18 + math.cos(ang) * 0.62
-        cz = 1.10 + math.sin(ang) * 0.62
-        _add_box(f"AnatomyWallArc_{arc_idx}", (0.0, cy, cz), (1.35, 0.16, 0.16), tissue_mat, rot=(ang, 0.0, 0.0))
+    # Smooth Curved Open-Front Cutaway Canal & Middle-Ear Chamber (bmesh C-shell open toward -Y camera)
+    bm_ch = bmesh.new()
+    u_steps = 28
+    x_half = 1.40
+    rad = 0.64
+    thick = 0.08
+    rings_xy = []
+    for xi, x_val in enumerate((-x_half, -0.45, 0.0, 0.55, x_half)):
+        inner_v = []
+        outer_v = []
+        for ui in range(u_steps + 1):
+            ang = math.radians(-80 + 180 * (ui / u_steps))  # Smooth arc around bottom/back/top, open toward -Y!
+            cy = 0.14 + math.cos(ang) * rad
+            cz = 1.10 + math.sin(ang) * rad
+            cy_out = 0.14 + math.cos(ang) * (rad + thick)
+            cz_out = 1.10 + math.sin(ang) * (rad + thick)
+            inner_v.append(bm_ch.verts.new((x_val, cy, cz)))
+            outer_v.append(bm_ch.verts.new((x_val, cy_out, cz_out)))
+        rings_xy.append((inner_v, outer_v))
+    for xi in range(len(rings_xy) - 1):
+        in0, out0 = rings_xy[xi]
+        in1, out1 = rings_xy[xi + 1]
+        for ui in range(u_steps):
+            bm_ch.faces.new((in0[ui], in1[ui], in1[ui + 1], in0[ui + 1]))
+            bm_ch.faces.new((out0[ui + 1], out1[ui + 1], out1[ui], out0[ui]))
+    bmesh.ops.recalc_face_normals(bm_ch, faces=bm_ch.faces)
+    ch_mesh = bpy.data.meshes.new("AnatomyChamberMesh")
+    bm_ch.to_mesh(ch_mesh)
+    bm_ch.free()
+    chamber = bpy.data.objects.new("AnatomyChamber", ch_mesh)
+    bpy.context.collection.objects.link(chamber)
+    for p in chamber.data.polygons:
+        p.use_smooth = True
+    chamber.data.materials.append(tissue_mat)
 
     # Cutaway cross-section rim framing the canal & eardrum
     bpy.ops.mesh.primitive_torus_add(location=(0.0, 0.02, 1.10), rotation=(0.0, math.radians(90), 0.0), major_radius=0.52, minor_radius=0.045)
