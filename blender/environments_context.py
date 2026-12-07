@@ -193,12 +193,8 @@ def build_outdoor_sky() -> dict[str, Any]:
     _set_world_bg((0.18, 0.48, 0.88), strength=1.35)
 
     cloud_mat = _mat("CloudWhite", (0.98, 0.99, 1.0, 1.0), roughness=0.92)
-    horizon_mat = _mat("DistantHorizonHaze", (0.58, 0.76, 0.94, 1.0), roughness=0.95)
 
-    # Vast horizon ground well below flying altitude with no boxy edge or crisp shadow
-    _box("DistantTerrainHaze", (0.0, 18.0, -24.0), (240.0, 240.0, 0.2), horizon_mat)
-
-    # Clustered 3D sculpted clouds around flying altitude
+    # Clustered 3D sculpted clouds around flying altitude (open sky atmosphere below with no flat box floor)
     cloud_clusters = [
         ((-4.2, 4.5, 1.2), [(0, 0, 0, 0.9), (0.8, 0.2, -0.1, 0.7), (-0.7, -0.1, -0.1, 0.65)]),
         ((4.5, 6.2, 2.1), [(0, 0, 0, 1.05), (-0.9, 0.1, -0.1, 0.78), (0.85, -0.2, -0.15, 0.72)]),
