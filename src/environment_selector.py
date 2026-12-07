@@ -6,7 +6,12 @@ to a generic default room.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
+
+
+def _has_any(text: str, terms: tuple[str, ...]) -> bool:
+    return any(re.search(rf"\b{re.escape(t)}\b", text) for t in terms)
 
 
 ENVIRONMENT_PROFILES: dict[str, dict[str, Any]] = {
@@ -164,29 +169,33 @@ def select_environment(
         env_key = "anatomical_brain"
 
     # 2. Sleeping / Bedroom context
-    elif location in ("bedroom", "bed") or action in ("sleeping", "lying_on_bed") or any(
-        k in sentence_low for k in ("bedroom", "falls asleep", "fall asleep", "asleep", "sleeping", "on a bed", "on the bed", "mattress", "pillow")
+    elif location in ("bedroom", "bed") or action in ("sleeping", "lying_on_bed") or _has_any(
+        sentence_low, ("bedroom", "falls asleep", "fall asleep", "asleep", "sleeping", "on a bed", "on the bed", "mattress", "pillow")
     ):
         env_key = "bedroom"
 
-    # 3. Airplane / Aviation context
-    elif subject_key == "airplane" or any(k in sentence_low for k in ("airplane", "aeroplane", "aircraft", "plane", "jet")):
-        if any(k in sentence_low for k in ("cabin", "passenger seat", "aisle", "cockpit interior")):
+    # 3. Airplane / Aviation / Cabin context
+    elif (
+        subject_key == "airplane"
+        or location in ("airplane_cabin", "cabin", "sky", "airport", "runway")
+        or _has_any(sentence_low, ("airplane", "aeroplane", "aircraft", "plane", "jet", "cabin", "passenger", "cockpit", "bleed hole", "outer pane", "middle pane"))
+    ):
+        if _has_any(sentence_low, ("cabin", "passenger", "aisle", "cockpit interior", "bleed hole", "middle pane", "outer pane")):
             env_key = "airplane_cabin"
-        elif any(k in sentence_low for k in ("runway", "tarmac", "airport", "parked", "landed", "gate")):
+        elif _has_any(sentence_low, ("runway", "tarmac", "airport", "parked", "landed", "gate")):
             env_key = "runway_airport"
         else:
             env_key = "outdoor_sky"
 
     # 4. Car / Vehicle context (garage vs highway vs city vs interior)
-    elif subject_key == "car" or any(k in sentence_low for k in ("car", "vehicle", "sedan", "suv", "truck")):
-        if any(k in sentence_low for k in ("garage", "workshop", "carport")):
+    elif subject_key == "car" or _has_any(sentence_low, ("car", "vehicle", "sedan", "suv", "truck")):
+        if _has_any(sentence_low, ("garage", "workshop", "carport")):
             env_key = "garage"
-        elif any(k in sentence_low for k in ("inside the car", "inside a car", "steering wheel", "dashboard", "car interior")):
+        elif _has_any(sentence_low, ("inside the car", "inside a car", "steering wheel", "dashboard", "car interior")):
             env_key = "car_interior"
-        elif any(k in sentence_low for k in ("city", "downtown", "street", "urban", "intersection", "traffic")):
+        elif _has_any(sentence_low, ("city", "downtown", "street", "urban", "intersection", "traffic")):
             env_key = "city_street"
-        elif any(k in sentence_low for k in ("highway", "freeway", "motorway", "expressway", "driving", "road")):
+        elif _has_any(sentence_low, ("highway", "freeway", "motorway", "expressway", "driving", "road")):
             env_key = "highway"
         elif action == "parked" or location == "garage":
             env_key = "garage"
@@ -194,16 +203,16 @@ def select_environment(
             env_key = "highway"
 
     # 5. Space context
-    elif location in ("space", "orbit", "cosmos") or subject_key == "spacecraft" or any(
-        k in sentence_low for k in ("space", "planet", "orbit", "astronaut", "galaxy", "moon", "mars", "spacecraft", "rocket")
+    elif location in ("space", "orbit", "cosmos", "space_cosmos") or subject_key == "spacecraft" or _has_any(
+        sentence_low, ("space", "planet", "orbit", "astronaut", "galaxy", "moon", "mars", "spacecraft", "rocket")
     ):
         env_key = "space_cosmos"
 
-    # 6. Ocean / Submarine context
-    elif subject_key == "submarine" or location in ("ocean", "sea", "underwater") or any(
-        k in sentence_low for k in ("underwater", "submerged", "deep sea", "ocean floor", "submarine", "ocean", "sea", "waves")
+    # 6. Ocean / Submarine context (word boundaries prevent "sea" matching "sealed")
+    elif subject_key == "submarine" or location in ("ocean", "sea", "underwater", "ocean_underwater", "ocean_surface") or _has_any(
+        sentence_low, ("underwater", "submerged", "deep sea", "ocean floor", "submarine", "ocean", "sea", "waves")
     ):
-        if any(k in sentence_low for k in ("surface", "waves", "boat", "ship", "floating on")):
+        if _has_any(sentence_low, ("surface", "waves", "boat", "ship", "floating on")):
             env_key = "ocean_surface"
         else:
             env_key = "ocean_underwater"
@@ -213,15 +222,22 @@ def select_environment(
         location_map = {
             "bedroom": "bedroom",
             "sky": "outdoor_sky",
+            "outdoor_sky": "outdoor_sky",
             "airport": "runway_airport",
+            "runway_airport": "runway_airport",
             "garage": "garage",
             "highway": "highway",
             "city_street": "city_street",
             "car_interior": "car_interior",
             "space": "space_cosmos",
+            "space_cosmos": "space_cosmos",
             "ocean": "ocean_underwater",
+            "ocean_underwater": "ocean_underwater",
+            "ocean_surface": "ocean_surface",
             "cabin": "airplane_cabin",
+            "airplane_cabin": "airplane_cabin",
             "anatomical_brain": "anatomical_brain",
+            "microscopic_neural": "microscopic_neural",
             "laboratory": "anatomical_brain",
             "room": "modern_room",
             "courtyard": "historical_courtyard",
