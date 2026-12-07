@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from src.assemble_video import OUTPUT_FINAL_MP4
+from src.checkpoints import PROVENANCE_FILE
 from src.config_loader import PROJECT_ROOT, load_config
 from src.generate_voice import OUTPUT_METADATA, OUTPUT_WAV
 
@@ -117,6 +118,22 @@ def run_quality_check(cfg: dict[str, Any] | None = None, voice_only: bool = Fals
         mp4_levels = _measure_audio_levels(OUTPUT_FINAL_MP4)
         mp4_audio_ok = mp4_levels["mean_volume_db"] > -45.0
         checks.append({"name": "final_mp4_audio", "passed": mp4_audio_ok, **mp4_levels})
+
+        if cfg.get("style_mode", "zack_d_films") == "zack_d_films":
+            prov_ok = False
+            prov_backend = "missing"
+            if PROVENANCE_FILE.exists():
+                prov = json.loads(PROVENANCE_FILE.read_text(encoding="utf-8"))
+                prov_backend = prov.get("backend", "")
+                scene_logs = [Path(s.get("log", "")) for s in prov.get("scenes", [])]
+                prov_ok = (prov_backend == "blender") and len(scene_logs) > 0 and all(p.exists() for p in scene_logs)
+            checks.append(
+                {
+                    "name": "blender_provenance_verified",
+                    "passed": prov_ok,
+                    "backend": prov_backend,
+                }
+            )
 
         if not all(c["passed"] for c in checks):
             report["status"] = "failed"

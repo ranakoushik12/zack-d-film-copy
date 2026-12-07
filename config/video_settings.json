@@ -43,6 +43,7 @@
   },
   "rendering_quality": "high",
   "blender_engine": "CYCLES",
+  "require_blender_for_production": true,
   "number_of_scenes": "auto",
   "output_format": "mp4"
 }

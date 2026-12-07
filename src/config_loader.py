@@ -109,9 +109,10 @@ def load_config(
         if "fps" in prof:
             data["fps"] = int(prof["fps"])
 
+    explicit_engine = overrides.get("blender_engine") if overrides else None
     if style_mode == "non_character":
         data["blender_engine"] = "THREEJS_WEBGL"
-    elif data.get("blender_engine") == "THREEJS_WEBGL":
+    elif data.get("blender_engine") == "THREEJS_WEBGL" and explicit_engine != "THREEJS_WEBGL":
         data["blender_engine"] = "CYCLES"
 
     # Validate required fields
@@ -181,6 +182,11 @@ def load_config(
     if blender_engine not in VALID_BLENDER_ENGINES:
         raise ConfigError(f"'blender_engine' must be one of {sorted(VALID_BLENDER_ENGINES)}, got {blender_engine!r}.")
     data["blender_engine"] = blender_engine
+
+    req_blender = bool(data.get("require_blender_for_production", True))
+    data["require_blender_for_production"] = req_blender
+    if style_mode == "zack_d_films" and req_blender and blender_engine == "THREEJS_WEBGL":
+        raise ConfigError("Blender is required as the primary production renderer for 'zack_d_films' mode.")
 
     num_scenes = data.get("number_of_scenes", "auto")
     if num_scenes != "auto":

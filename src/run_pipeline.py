@@ -8,6 +8,7 @@ import time
 
 from src.animate_scenes import animate_scenes
 from src.assemble_video import assemble_video
+from src.checkpoints import CheckpointManager
 from src.config_loader import load_config
 from src.generate_scenes import generate_scenes
 from src.generate_script import generate_script, sync_script_data_from_markdown
@@ -29,6 +30,11 @@ def main() -> None:
         default="full_pipeline",
         help="Execution mode for the pipeline.",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from the latest matching checkpoint in output/checkpoints/pipeline_state.json.",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
@@ -36,56 +42,77 @@ def main() -> None:
     cfg = load_config()
     print(f"Topic: {cfg['video_topic']} | Target: {cfg['video_duration_sec']}s | Voice: {cfg['tts_voice']}")
 
+    ckpt = CheckpointManager()
+    ckpt.start_or_resume(cfg, resume=args.resume)
+
+    def _run_stage(stage: str, fn: Any) -> Any:
+        if args.resume and ckpt.is_stage_done(stage):
+            print(f"[checkpoint] Skipping completed stage: {stage}", flush=True)
+            return None
+        try:
+            res = fn()
+            ckpt.mark_stage_done(stage)
+            return res
+        except Exception as exc:
+            ckpt.record_failure(stage, str(exc))
+            raise
+
     if args.mode != "from_script_md":
         print("=== Step 2: Research topic ===")
-        research_topic(cfg["video_topic"])
+        _run_stage("research", lambda: research_topic(cfg["video_topic"]))
 
         print("=== Step 3: Generate script & script.md ===")
-        generate_script(cfg)
+        _run_stage("script", lambda: generate_script(cfg))
     else:
         print("=== Step 2-3: Loading user-edited script.md ===")
-        sync_script_data_from_markdown()
+        _run_stage("script", sync_script_data_from_markdown)
 
     print("=== Step 4: Generate free Piper TTS voiceover ===")
-    generate_voiceover(cfg, use_script_md=(args.mode == "from_script_md"))
+    _run_stage("voice", lambda: generate_voiceover(cfg, use_script_md=(args.mode == "from_script_md")))
 
     print("=== Step 5: Synchronize scenes to narration timings ===")
-    synchronize_audio(cfg)
+    _run_stage("sync", lambda: synchronize_audio(cfg))
 
     print("=== Step 5b: Check script for 3D objects & validate physical environments ===")
-    manifest = plan_and_build_script_objects(cfg)
-    val_report = validate_script_objects(cfg)
-    print(f"Objects planned: {manifest['unique_objects']} | Validated contexts: {val_report['generated_context_environments']}")
+    def _plan_and_validate() -> None:
+        manifest = plan_and_build_script_objects(cfg)
+        val_report = validate_script_objects(cfg)
+        print(f"Objects planned: {manifest['unique_objects']} | Validated contexts: {val_report['generated_context_environments']}")
+    _run_stage("objects_validate", _plan_and_validate)
 
     print("=== Step 6: Generate SRT & ASS subtitles ===")
-    generate_subtitles(cfg)
+    _run_stage("subtitles", lambda: generate_subtitles(cfg))
 
     if args.mode == "script_and_voice_only":
         print("=== Running voice quality check ===")
         run_quality_check(cfg, voice_only=True)
+        ckpt.mark_success()
         print(f"=== Completed script_and_voice_only in {time.time() - t0:.1f}s ===")
         return
 
     print("=== Step 7: Generate 3D Blender scenes ===")
-    generate_scenes(cfg)
+    _run_stage("scenes", lambda: generate_scenes(cfg))
 
     print("=== Step 8: Animate 3D scenes & cameras ===")
-    animate_scenes(cfg)
+    _run_stage("animate", lambda: animate_scenes(cfg))
 
     if args.mode == "keyframe_check":
         print("=== Step 9: Render fast look-dev keyframe checks ===")
         checks = render_keyframe_checks(cfg)
+        ckpt.mark_success()
         print(f"=== KEYFRAME CHECK COMPLETE in {time.time() - t0:.1f}s ({len(checks)} PNGs) ===")
         return
 
-    print("=== Step 9: Render 3D scenes on CPU ===")
-    render_all_scenes(cfg)
+    print("=== Step 9: Render 3D scenes ===")
+    _run_stage("render", lambda: render_all_scenes(cfg, resume=args.resume, ckpt=ckpt))
 
     print("=== Step 10: Assemble final MP4 with FFmpeg ===")
-    assemble_video(cfg)
+    _run_stage("assemble", lambda: assemble_video(cfg))
 
     print("=== Step 11: Run final quality checks ===")
     report = run_quality_check(cfg, voice_only=False)
+    ckpt.mark_stage_done("qa")
+    ckpt.mark_success()
     print(
         f"=== SUCCESS in {time.time() - t0:.1f}s | Output: output/final_video.mp4 "
         f"({report['final_video_duration_sec']}s, {report['final_video_bytes']} bytes) ==="

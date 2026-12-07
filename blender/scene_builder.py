@@ -56,6 +56,7 @@ def _parse_args() -> argparse.Namespace:
     p_ren.add_argument("--samples", type=int, default=48)
     p_ren.add_argument("--compositor", action="store_true")
     p_ren.add_argument("--single-frame", type=int, default=0, help="Render only this frame index for fast look-dev inspection")
+    p_ren.add_argument("--resume", action="store_true", help="Skip already-rendered valid PNG frames cleanly")
 
     return parser.parse_args(argv)
 
@@ -409,6 +410,7 @@ def render_scene(
     samples: int,
     use_compositor: bool,
     single_frame: int = 0,
+    resume: bool = False,
 ) -> None:
     scene = bpy.context.scene
     frames_dir.mkdir(parents=True, exist_ok=True)
@@ -420,6 +422,7 @@ def render_scene(
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.filepath = str(frames_dir / "frame_#####")
+    scene.render.use_overwrite = not resume
 
     # Cinematic color management
     try:
@@ -489,6 +492,7 @@ def main() -> None:
             samples=args.samples,
             use_compositor=args.compositor,
             single_frame=args.single_frame,
+            resume=args.resume,
         )
 
 

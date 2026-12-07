@@ -15,8 +15,16 @@ from typing import Any
 from src.config_loader import PROJECT_ROOT
 
 KAGGLE_CREDS_PATH = Path.home() / ".kaggle" / "kaggle.json"
-REPO_HTTPS_URL = "https://github.com/ranakoushik12/mobile-3d-video-factory.git"
+REPO_HTTPS_URL = "https://github.com/ranakoushik12/zack-d-film-copy.git"
 DEFAULT_SLUG = "zack-d-films-blender-cycles-gpu-render"
+
+
+def _sanitize_secrets(text: str, creds_key: str = "") -> str:
+    """Redact any API keys or Basic Auth headers before printing or raising."""
+    cleaned = text
+    if creds_key:
+        cleaned = cleaned.replace(creds_key, "***REDACTED***")
+    return cleaned
 
 
 def _load_kaggle_auth() -> tuple[str, dict[str, str]]:
@@ -38,7 +46,7 @@ def _kaggle_request(method: str, url: str, headers: dict[str, str], payload: dic
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
+        body = _sanitize_secrets(exc.read().decode("utf-8", errors="replace"))
         raise RuntimeError(f"Kaggle API {method} {url} failed ({exc.code}): {body}") from exc
 
 
@@ -67,24 +75,18 @@ if REPO.exists():
     shutil.rmtree(REPO)
 run(["git", "clone", "--depth", "1", {REPO_HTTPS_URL!r}, str(REPO)])
 
-print("=== 3. Install Python TTS & FFmpeg ===", flush=True)
+print("=== 3. Install Python dependencies ===", flush=True)
 run(["pip", "install", "-q", "piper-tts>=1.8.0,<2.0.0", "pathvalidate>=3.0.0,<4.0.0", "numpy", "pillow", "requests"])
-run(["apt-get", "update", "-qq"])
-run(["apt-get", "install", "-y", "-qq", "ffmpeg", "fonts-dejavu-core", "libxi6", "libxxf86vm1", "libxfixes3", "libxrender1", "libgl1", "libxkbcommon0", "libsm6", "xz-utils", "wget"])
 
-print("=== 4. Install Blender 4.2.3 LTS ===", flush=True)
-BLENDER_DIR = Path("/tmp/blender-4.2.3-linux-x64")
-if not (BLENDER_DIR / "blender").exists():
-    run(["wget", "-q", "https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz", "-O", "/tmp/blender.tar.xz"])
-    run(["tar", "-xf", "/tmp/blender.tar.xz", "-C", "/tmp"])
-    Path("/tmp/blender.tar.xz").unlink(missing_ok=True)
-run([str(BLENDER_DIR / "blender"), "--version"])
-
-print("=== 5. Run Full Production Pipeline on Kaggle GPU ===", flush=True)
+print("=== 4. Install & Validate Blender 4.2.3 LTS + GPU Cycles ===", flush=True)
 env = dict(os.environ)
 env["PYTHONPATH"] = "."
 env["PYTHONUNBUFFERED"] = "1"
 env["ORT_LOG_SEVERITY_LEVEL"] = "3"
+run(["python3", "-u", "src/kaggle_blender.py", "--install", "--json-out", str(WORK / "kaggle_blender_validation.json")], cwd=str(REPO), env=env)
+BLENDER_DIR = Path("/tmp/blender-4.2.3-linux-x64")
+
+print("=== 5. Run Full Production Pipeline on Kaggle GPU ===", flush=True)
 env["BLENDER_PATH"] = str(BLENDER_DIR / "blender")
 env["STYLE_MODE"] = {style_mode!r}
 env["QUALITY_PROFILE"] = {quality_profile!r}
@@ -93,7 +95,7 @@ env["VIDEO_DURATION_SEC"] = {str(duration)!r}
 
 t_pipe = time.time()
 try:
-    run(["python3", "-u", "src/run_pipeline.py", "--mode", "full_pipeline"], cwd=str(REPO), env=env)
+    run(["python3", "-u", "src/run_pipeline.py", "--mode", "full_pipeline", "--resume"], cwd=str(REPO), env=env)
 except Exception:
     for crash in Path("/tmp").glob("*.crash.txt"):
         print(f"=== CRASH LOG: {{crash}} ===", flush=True)
@@ -102,11 +104,13 @@ except Exception:
 pipe_elapsed = round(time.time() - t_pipe, 2)
 print(f"=== Pipeline finished in {{pipe_elapsed}}s ===", flush=True)
 
-# Copy outputs + 3 preview frames into /kaggle/working for download
-for fname in ["final_video.mp4", "narration.wav", "subtitles.srt", "quality_report.json"]:
+# Copy outputs + provenance + logs + 3 preview frames into /kaggle/working for download
+for fname in ["final_video.mp4", "narration.wav", "subtitles.srt", "quality_report.json", "render_provenance.json", "validation_report.json", "object_manifest.json"]:
     src = REPO / "output" / fname
     if src.exists():
         shutil.copy2(src, WORK / fname)
+for log_f in (REPO / "output" / "logs").glob("*.log"):
+    shutil.copy2(log_f, WORK / log_f.name)
 shutil.copy2(REPO / "script.md", WORK / "script.md")
 
 # Extract 3 PNG frames for inspection
