@@ -243,7 +243,7 @@ def enrich_scene_with_context_plan(scene: dict[str, Any], scene_number: int) -> 
     Preserves legacy specialized ear-popping cutaway shots when narration explicitly references ears/eardrums.
     """
     narration_low = str(scene.get("narration", "") or "").lower()
-    if any(k in narration_low for k in ("ear", "eardrum", "eustachian", "yawn")):
+    if re.search(r"\b(ear|ears|eardrum|eustachian|yawn|yawning)\b", narration_low):
         return scene
 
     if not SCENE_PLAN_PATH.exists():

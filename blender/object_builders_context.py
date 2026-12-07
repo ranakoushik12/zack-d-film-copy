@@ -469,6 +469,11 @@ def spawn_context_subjects(spec: dict[str, Any], models_dir: Path | None = None)
 
     narration_low = str(spec.get("narration", "") or spec.get("narration_sentence", "") or "").lower()
     if env_name == "airplane_cabin" and any(k in narration_low for k in ("window", "bleed hole", "hole", "pane")):
+        # Move exterior white cloud oval away from middle window so bleed hole stays sharp against blue sky
+        ext_cloud = bpy.data.objects.get("ExteriorCloud_1")
+        if ext_cloud:
+            ext_cloud.location.z = 1.34
+            ext_cloud.location.y = 0.28
         # Highlighted triple-pane window ring + crisp circular bleed hole at bottom of WindowSkyPane_1
         root = _make_root("BleedHoleFeature", (0.99, 0.22, 1.02))
         ring_mat = _mat("BleedHoleRing", (0.14, 0.17, 0.22, 1.0), roughness=0.35, metallic=0.7)
