@@ -237,9 +237,10 @@ def render_blender_previews(combined: dict[str, Any]) -> list[str]:
                 ],
                 check=True,
             )
-            src_png = out_dir / f"frame_{frame_idx:04d}.png"
-            if not src_png.exists():
-                raise FileNotFoundError(f"Blender failed to produce {src_png}")
+            pngs = sorted(out_dir.glob("*.png"))
+            if not pngs:
+                raise FileNotFoundError(f"Blender failed to produce PNG in {out_dir}")
+            src_png = pngs[-1]
             dst_png = previews_dir / filename
             shutil.copy2(src_png, dst_png)
             rendered_paths.append(str(dst_png))
