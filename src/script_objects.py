@@ -275,7 +275,6 @@ def analyze_scene_objects(scene: dict[str, Any], style_mode: str = "zack_d_films
         [
             str(scene.get("narration", "")),
             str(scene.get("prop_label", "")),
-            str(scene.get("visual_description", "")),
         ]
     ).lower()
 

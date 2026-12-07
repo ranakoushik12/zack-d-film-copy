@@ -381,8 +381,9 @@ export function makeTelemetryScreen(width = 3.2, height = 1.8) {
 
 export function makeAircraft() {
   const g = new THREE.Group();
-  const bodyMat = mat(PALETTE.titanium, { roughness: 0.24, metalness: 0.72 });
-  const darkMat = mat(PALETTE.slate, { roughness: 0.35, metalness: 0.75 });
+  const bodyMat = mat(0xf1f5f9, { roughness: 0.22, metalness: 0.45 });
+  const wingMat = mat(0xcbd5e1, { roughness: 0.28, metalness: 0.55 });
+  const accentMat = mat(0x0284c7, { roughness: 0.30, metalness: 0.4, emissive: 0x004477, emissiveIntensity: 0.35 });
   const glowCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.5, roughness: 0.2 });
   const glowAmber = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.4, roughness: 0.2 });
 
@@ -401,7 +402,7 @@ export function makeAircraft() {
   g.add(cockpit);
 
   const wingGeo = new THREE.BoxGeometry(0.68, 0.05, 2.95);
-  const wings = new THREE.Mesh(wingGeo, darkMat);
+  const wings = new THREE.Mesh(wingGeo, wingMat);
   wings.position.set(0.08, -0.05, 0);
   g.add(wings);
 
@@ -410,7 +411,7 @@ export function makeAircraft() {
     tip.position.set(-0.08, 0.06, s * 1.46);
     g.add(tip);
 
-    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.54, 18), darkMat);
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.54, 18), accentMat);
     eng.rotation.z = Math.PI / 2;
     eng.position.set(0.22, -0.17, s * 0.65);
     g.add(eng);
@@ -421,12 +422,12 @@ export function makeAircraft() {
     g.add(intake);
   }
 
-  const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.05), darkMat);
+  const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.05), accentMat);
   vTail.position.set(-1.05, 0.34, 0);
   vTail.rotation.z = 0.25;
   g.add(vTail);
 
-  const hTail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 1.05), bodyMat);
+  const hTail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 1.05), wingMat);
   hTail.position.set(-1.12, 0.08, 0);
   g.add(hTail);
 
@@ -503,7 +504,18 @@ export function makeEqualizationValve() {
   flowRing.rotation.y = Math.PI / 2;
   g.add(flowRing);
 
-  g.userData = { disc, flowRing };
+  const flowParticles = [];
+  for (let i = 0; i < 10; i++) {
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), i % 2 === 0 ? glowGreen : glowCyan);
+    const py = ((i % 5) - 2) * 0.16;
+    const pz = ((i % 2) === 0 ? 1 : -1) * 0.18;
+    sp.position.set(-1.2 + i * 0.25, py, pz);
+    sp.userData = { py, pz, phase: i * 0.32 };
+    g.add(sp);
+    flowParticles.push(sp);
+  }
+
+  g.userData = { disc, flowRing, flowParticles };
   return g;
 }
 
@@ -664,14 +676,14 @@ export function makeManifoldDucts() {
   const g = new THREE.Group();
   const pipeMat = mat(PALETTE.titanium, { roughness: 0.25, metalness: 0.85 });
   const ringGlow = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.2 });
-  for (const sx of [-1.85, 1.85]) {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.85, 24), pipeMat);
+  for (const sx of [-1.42, 1.42]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.05, 24), pipeMat);
     pipe.rotation.z = Math.PI / 2;
     pipe.position.x = sx;
     g.add(pipe);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 12, 28), ringGlow);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 12, 28), ringGlow);
     ring.rotation.y = Math.PI / 2;
-    ring.position.x = sx * 0.62;
+    ring.position.x = sx * 0.68;
     g.add(ring);
   }
   return g;

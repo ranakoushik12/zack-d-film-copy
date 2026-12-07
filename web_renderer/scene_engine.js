@@ -146,14 +146,18 @@ function buildSceneObjectsFromTimings(timings) {
       }
     });
     holder.userData.skyClouds = skyClouds;
+    holder.userData.hasOutdoorBackdrop = ctxProps.some((cp) =>
+      ['sky_backdrop', 'runway_ground', 'ocean_water', 'ocean_surface', 'road_ground'].includes(cp),
+    );
     dynamicObjectGroup.add(holder);
     builtObjectNodes[sIdx] = holder;
   });
 }
 
-// Glassmorphic 3D Telemetry Screen
+// Glassmorphic 3D Telemetry Screen (hidden by default to keep scene clean unless acoustic_wave)
 const telemetryScreen = makeTelemetryScreen(2.7, 1.52);
 telemetryScreen.position.set(0, 1.92, -2.2);
+telemetryScreen.visible = false;
 scene.add(telemetryScreen);
 
 const panelCache = new Map();
@@ -205,10 +209,32 @@ function buildDynamicShots(timings) {
     } else {
       const stageTag = `STAGE 0${idx + 1} // LAB`;
       const metric = sc.prop_label || `STEP ${idx + 1}`;
-      const hasObjects = (sc.object_blueprints || []).length > 0;
-      subShots.push({ sceneIdx: idx, hasObjects, t: start, dur: t1 - start, shot: 'hero_wide', stage: stageTag, title: (sc.role || 'MECHANISM').toUpperCase(), label: 'TELEMETRY', val: metric, col: '#00f0ff', hud: metric, wavePhase: idx === scenes.length - 1 ? 'cancelled' : 'incoming' });
-      subShots.push({ sceneIdx: idx, hasObjects, t: t1, dur: t2 - t1, shot: 'dsp_closeup', stage: stageTag, title: metric, label: 'SIGNAL', val: idx === scenes.length - 1 ? 'LOCKED' : 'ACTIVE', col: '#ffb020', hud: metric, wavePhase: 'inverted' });
-      subShots.push({ sceneIdx: idx, hasObjects, t: t2, dur: end - t2, shot: 'hero_pullback', stage: stageTag, title: metric, label: 'VERIFIED', val: '100%', col: '#22f59e', hud: metric, wavePhase: 'cancelled' });
+      const bps = sc.object_blueprints || [];
+      const hasObjects = bps.length > 0;
+      const isWide = bps.some((b) =>
+        ['aircraft', 'submarine', 'ship', 'car', 'pressure_chamber', 'equalization_valve', 'computer'].includes(b.object_id),
+      );
+      if (hasObjects) {
+        // Single continuous smooth shot per scene so 3D object animations never reset mid-sentence
+        subShots.push({
+          sceneIdx: idx,
+          hasObjects,
+          t: start,
+          dur: Math.max(0.6, end - start),
+          shot: isWide ? 'wide_orbit' : 'hero_wide',
+          stage: stageTag,
+          title: metric,
+          label: 'TELEMETRY',
+          val: metric,
+          col: idx === scenes.length - 1 ? '#22f59e' : '#00f0ff',
+          hud: metric,
+          wavePhase: idx === scenes.length - 1 ? 'cancelled' : 'incoming',
+        });
+      } else {
+        subShots.push({ sceneIdx: idx, hasObjects, t: start, dur: t1 - start, shot: 'hero_wide', stage: stageTag, title: (sc.role || 'MECHANISM').toUpperCase(), label: 'TELEMETRY', val: metric, col: '#00f0ff', hud: metric, wavePhase: idx === scenes.length - 1 ? 'cancelled' : 'incoming' });
+        subShots.push({ sceneIdx: idx, hasObjects, t: t1, dur: t2 - t1, shot: 'dsp_closeup', stage: stageTag, title: metric, label: 'SIGNAL', val: idx === scenes.length - 1 ? 'LOCKED' : 'ACTIVE', col: '#ffb020', hud: metric, wavePhase: 'inverted' });
+        subShots.push({ sceneIdx: idx, hasObjects, t: t2, dur: end - t2, shot: 'hero_pullback', stage: stageTag, title: metric, label: 'VERIFIED', val: '100%', col: '#22f59e', hud: metric, wavePhase: 'cancelled' });
+      }
     }
   });
   SHOTS = subShots;
@@ -221,8 +247,13 @@ function placeCamera(shot, local) {
   const k = Math.min(1, local / Math.max(0.01, shot.dur || 1));
   let p, look;
   switch (shot.shot) {
+    case 'wide_orbit':
+      // Wide tracking angle so full wingspan / vessel / manifold assembly fits cleanly in 9:16
+      p = [lerp(-3.2, 2.9, k), lerp(1.85, 1.25, k), lerp(10.6, 9.5, k)];
+      look = [0, 0.22, 0.0];
+      break;
     case 'hero_wide':
-      p = [lerp(-1.2, 0.9, k), lerp(1.1, 1.35, k), lerp(6.2, 5.0, k)];
+      p = [lerp(-1.4, 1.1, k), lerp(1.2, 1.4, k), lerp(6.8, 5.6, k)];
       look = [0, 0.22, 0.0];
       break;
     case 'mic_zoom':
@@ -263,9 +294,15 @@ function placeCamera(shot, local) {
 function updateLab(shot, local, t) {
   const isAcoustic = ACTIVE_MODE === 'acoustic_wave';
   const useDynamicObjs = !isAcoustic && !!shot.hasObjects && builtObjectNodes.length > 0;
+  const activeHolder = useDynamicObjs ? builtObjectNodes[shot.sceneIdx] : null;
+  const hideFloor = !!(activeHolder && activeHolder.userData.hasOutdoorBackdrop);
+  const k = Math.min(1, local / Math.max(0.01, shot.dur || 1));
+
   acousticGroup.visible = isAcoustic;
   holoGroup.visible = !isAcoustic && !useDynamicObjs;
   dynamicObjectGroup.visible = useDynamicObjs;
+  telemetryScreen.visible = false;
+  labStage.visible = !hideFloor;
 
   if (useDynamicObjs) {
     builtObjectNodes.forEach((holder, hIdx) => {
@@ -274,7 +311,7 @@ function updateLab(shot, local, t) {
       holder.children.forEach((obj) => {
         if (obj.userData.isSkyClouds && obj.userData.clouds) {
           obj.userData.clouds.forEach((cl) => {
-            cl.position.x = cl.userData.baseX - ((t * cl.userData.speed) % 3.5) + 1.2;
+            cl.position.x = cl.userData.baseX - ((t * cl.userData.speed) % 4.0) + 1.4;
           });
           return;
         }
@@ -286,35 +323,47 @@ function updateLab(shot, local, t) {
         }
         const at = obj.userData.animType || 'orbit_bob';
         if (at === 'climb_pitch') {
-          obj.position.y = Math.sin(t * 2.0) * 0.14 + Math.min(0.28, local * 0.08);
-          obj.rotation.z = 0.16 + Math.sin(t * 1.4) * 0.04;
-          obj.rotation.y = -0.55 + Math.sin(t * 0.7) * 0.12;
+          obj.position.y = lerp(-0.15, 0.55, k) + Math.sin(t * 2.2) * 0.08;
+          obj.rotation.z = 0.18 + Math.sin(t * 1.5) * 0.04;
+          obj.rotation.y = -0.45 + Math.sin(t * 0.8) * 0.14;
         } else if (at === 'sub_glide') {
-          obj.position.y = Math.sin(t * 1.6) * 0.10;
-          if (obj.userData.prop) obj.userData.prop.rotation.x = t * 8.0;
+          obj.position.y = Math.sin(t * 1.6) * 0.12;
+          if (obj.userData.prop) obj.userData.prop.rotation.x = t * 9.0;
         } else if (at === 'grounded_slide') {
           obj.position.z = 0.52 + Math.sin(t * 2.4) * 0.06;
         } else if (at === 'grounded_static') {
           // Stay firmly grounded on desk/runway surface
         } else if (at === 'pressure_pulse') {
           const { particles, divider } = obj.userData;
-          if (divider) divider.scale.setScalar(1.0 + 0.08 * Math.sin(t * 5.0));
+          if (divider) {
+            const bulge = 1.0 + 0.24 * (0.5 + 0.5 * Math.sin(t * 4.5));
+            divider.scale.set(1.0, bulge, bulge);
+            divider.position.x = 0.22 * (0.5 + 0.5 * Math.sin(t * 4.5));
+          }
           if (particles) {
             particles.forEach((sp) => {
               const p = sp.userData;
-              sp.position.x = p.baseX + Math.sin(t * 4.2 + p.phase) * 0.11;
-              sp.position.y = p.baseY + Math.cos(t * 3.1 + p.phase) * 0.08;
+              sp.position.x = p.baseX + Math.sin(t * 6.5 + p.phase) * 0.22;
+              sp.position.y = p.baseY + Math.cos(t * 4.8 + p.phase) * 0.16;
             });
           }
-          obj.rotation.y = Math.sin(t * 0.6) * 0.25;
+          obj.rotation.y = lerp(-0.35, 0.35, k);
         } else if (at === 'valve_open') {
-          const { disc, flowRing } = obj.userData;
-          const openRatio = Math.min(1.0, (local + 0.3) / 1.8);
-          if (disc) disc.rotation.y = openRatio * (Math.PI * 0.46);
-          if (flowRing) flowRing.scale.setScalar(0.8 + 0.28 * Math.sin(t * 5.5));
-          obj.rotation.y = -0.35 + Math.sin(t * 0.65) * 0.2;
+          const { disc, flowRing, flowParticles } = obj.userData;
+          const openRatio = Math.min(1.0, k * 1.35);
+          if (disc) disc.rotation.y = openRatio * (Math.PI * 0.47);
+          if (flowRing) flowRing.scale.setScalar(0.85 + 0.32 * Math.sin(t * 6.0));
+          if (flowParticles) {
+            flowParticles.forEach((sp) => {
+              const p = sp.userData;
+              const stream = ((t * 1.6 + p.phase) % 3.2) - 1.6;
+              sp.position.set(stream, p.py + Math.sin(t * 5.0 + p.phase) * 0.05, p.pz);
+              sp.visible = openRatio > 0.15;
+            });
+          }
+          obj.rotation.y = lerp(-0.35, 0.35, k);
         } else {
-          obj.rotation.y = t * 0.75;
+          obj.rotation.y = t * 0.85;
           obj.position.y = Math.sin(t * 2.5) * 0.08;
         }
       });
