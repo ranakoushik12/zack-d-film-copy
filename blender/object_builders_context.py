@@ -467,4 +467,38 @@ def spawn_context_subjects(spec: dict[str, Any], models_dir: Path | None = None)
         build_neuron_prop(name="NeuronCluster", loc=(float(n_loc[0]), float(n_loc[1]), float(n_loc[2])))
         spawned.append("NeuronCluster")
 
+    narration_low = str(spec.get("narration", "") or spec.get("narration_sentence", "") or "").lower()
+    if env_name == "airplane_cabin" and any(k in narration_low for k in ("window", "bleed hole", "hole", "pane")):
+        # Highlighted triple-pane window ring + crisp circular bleed hole at bottom of WindowSkyPane_1
+        root = _make_root("BleedHoleFeature", (0.99, 0.22, 1.02))
+        ring_mat = _mat("BleedHoleRing", (0.14, 0.17, 0.22, 1.0), roughness=0.35, metallic=0.7)
+        hole_mat = _mat("BleedHoleCore", (0.02, 0.03, 0.05, 1.0), roughness=0.9)
+        air_mat = _mat("BleedAirFlow", (0.28, 0.88, 1.0, 1.0), roughness=0.2, emission=(0.25, 0.85, 1.0, 1.0), emission_strength=4.5)
+
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.036, minor_radius=0.008, location=(0.0, 0.0, 0.0))
+        ring = bpy.context.active_object
+        ring.name = "BleedHole_Grommet"
+        ring.rotation_euler = (0.0, math.radians(90.0), 0.0)
+        ring.data.materials.append(ring_mat)
+        _smooth(ring)
+        _parent(ring, root)
+
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.028, depth=0.014, location=(0.004, 0.0, 0.0))
+        core = bpy.context.active_object
+        core.name = "BleedHole_Opening"
+        core.rotation_euler = (0.0, math.radians(90.0), 0.0)
+        core.data.materials.append(hole_mat)
+        _smooth(core)
+        _parent(core, root)
+
+        for idx, dx in enumerate((-0.07, -0.04, -0.015)):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.010, location=(dx, 0.0, 0.008 * idx))
+            dot = bpy.context.active_object
+            dot.name = f"BleedAirParticle_{idx}"
+            dot.data.materials.append(air_mat)
+            _smooth(dot)
+            _parent(dot, root)
+
+        spawned.append("BleedHoleFeature")
+
     return spawned

@@ -139,7 +139,16 @@ def build_scene(spec: dict[str, Any], out_blend: Path) -> None:
         )
 
     spawn_context_subjects(spec, models_dir=ASSETS_MODELS_DIR)
-    spawn_manifest_objects(spec)
+    if not spec.get("camera_direction"):
+        spawn_manifest_objects(spec)
+
+    # Hide cabin headphones unless the narration actually discusses headphones
+    narration_low = str(spec.get("narration", "") or spec.get("narration_sentence", "") or "").lower()
+    if env_name == "airplane_cabin" and "headphone" not in narration_low and spec.get("camera_direction"):
+        for obj in bpy.data.objects:
+            if obj.name == "InteractiveProp" or obj.name.startswith("PropHP_"):
+                obj.hide_render = True
+                obj.hide_viewport = True
 
     focus_loc = (0.05, 0.05, 1.18) if env_name == "airplane_cabin" else (0.0, 0.0, 1.25)
     if spec.get("camera_direction"):
@@ -288,8 +297,9 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
         _apply_blink(f0, f1)
 
     # 2. Object Interaction Keyframes
+    narration_low = str(spec.get("narration", "") or spec.get("narration_sentence", "") or "").lower()
     if prop:
-        if env_name == "airplane_cabin" and action != "expression_ear_react":
+        if env_name == "airplane_cabin" and action != "expression_ear_react" and (not spec.get("camera_direction") or "headphone" in narration_low):
             # Headphones lifted smoothly from tray table toward chest height between hands
             prop.location = (0.05, -0.32, 0.74)
             prop.rotation_euler = (math.radians(78), 0.0, 0.0)

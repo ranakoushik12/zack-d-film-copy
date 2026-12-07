@@ -99,8 +99,9 @@ def animate_directed_camera(
                 end_tgt = list(tgt)
                 if movement == "tracking":
                     # Pace beside moving airplane/car along +Y
-                    end_loc[1] += 2.2
-                    end_tgt[1] += 2.2
+                    delta_y = 0.55 if spec.get("environment") == "outdoor_sky" else 2.2
+                    end_loc[1] += delta_y
+                    end_tgt[1] += delta_y
                 elif movement == "orbit":
                     end_loc[0] -= 0.65
                 elif movement == "smooth_zoom":

@@ -30,12 +30,12 @@ def animate_context_pose_and_subjects(
     plane = bpy.data.objects.get("SkyAirplane")
     if plane and env_name == "outdoor_sky":
         base_loc = tuple(plane.location)
-        plane.location = (base_loc[0], base_loc[1] - 0.8, base_loc[2] - 0.15)
-        plane.rotation_euler = (math.radians(4.0), math.radians(-11.0), math.radians(2.0))
+        plane.location = (base_loc[0], base_loc[1] - 0.25, base_loc[2] - 0.08)
+        plane.rotation_euler = (math.radians(4.0), math.radians(-10.0), math.radians(2.0))
         plane.keyframe_insert(data_path="location", frame=f0)
         plane.keyframe_insert(data_path="rotation_euler", frame=f0)
 
-        plane.location = (base_loc[0], base_loc[1] + 2.2, base_loc[2] + 0.18)
+        plane.location = (base_loc[0], base_loc[1] + 0.55, base_loc[2] + 0.08)
         plane.rotation_euler = (math.radians(5.0), math.radians(-6.0), math.radians(0.0))
         plane.keyframe_insert(data_path="location", frame=f1)
         plane.keyframe_insert(data_path="rotation_euler", frame=f1)

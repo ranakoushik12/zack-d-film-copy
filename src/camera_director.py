@@ -139,16 +139,16 @@ def plan_camera_direction(
                 {
                     "shot_type": "establishing_wide",
                     "progress_range": [0.0, 0.45],
-                    "location": [5.2, -6.8, 3.8],
-                    "target": [0.0, 0.2, 2.8],
+                    "location": [5.2, -6.2, 3.8],
+                    "target": [0.0, -0.1, 2.8],
                     "focal_mm": 24.0,
                     "description": "Wide sky shot showing the aircraft flying amidst open clouds.",
                 },
                 {
                     "shot_type": "tracking",
                     "progress_range": [0.45, 1.0],
-                    "location": [4.4, -5.4, 3.5],
-                    "target": [0.0, 0.4, 2.8],
+                    "location": [4.9, -4.8, 3.5],
+                    "target": [0.0, 0.35, 2.8],
                     "focal_mm": 24.0,
                     "description": "Aerial tracking shot gliding alongside the flying airplane.",
                 },
@@ -244,8 +244,25 @@ def plan_camera_direction(
             "focus_subject": "driver_and_dashboard",
         }
 
-    # 8b. Airplane Cabin Interior framing unobstructed aisle 3/4 view toward passenger & window
+    # 8b. Airplane Cabin Interior framing passenger looking toward right window / bleed hole
     if env_key == "airplane_cabin":
+        sent_low = (semantic.get("narration") or semantic.get("sentence") or "").lower()
+        if any(k in sent_low for k in ("middle pane", "outer pane", "sealed", "protect every passenger")):
+            return {
+                "primary_shot": "closeup",
+                "camera_movement": "smooth_zoom",
+                "shot_sequence": [
+                    {
+                        "shot_type": "closeup",
+                        "progress_range": [0.0, 1.0],
+                        "location": [0.18, -0.45, 1.24],
+                        "target": [1.00, 0.22, 1.08],
+                        "focal_mm": 34.0,
+                        "description": "Unobstructed close-up onto the triple-pane cabin window and bleed hole.",
+                    }
+                ],
+                "focus_subject": "cabin_window_bleed_hole",
+            }
         return {
             "primary_shot": "medium",
             "camera_movement": "smooth_zoom",
@@ -253,10 +270,10 @@ def plan_camera_direction(
                 {
                     "shot_type": "medium",
                     "progress_range": [0.0, 1.0],
-                    "location": [-0.64, -1.12, 1.32],
-                    "target": [0.22, 0.16, 1.05],
-                    "focal_mm": 30.0,
-                    "description": "Aisle framing looking past passenger toward the cabin window.",
+                    "location": [-0.72, -1.08, 1.38],
+                    "target": [0.42, 0.22, 1.08],
+                    "focal_mm": 28.0,
+                    "description": "Aisle framing looking past passenger toward the cabin window and bleed hole.",
                 }
             ],
             "focus_subject": "cabin_window_and_passenger",
