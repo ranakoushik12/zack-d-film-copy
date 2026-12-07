@@ -172,7 +172,10 @@ def _build_scene_list(
             hook = f"{clean_topic} looks simple on the surface, yet opposing physical forces drive the mechanism."
     else:
         if domain == "airplane":
-            hook = "When your plane climbs higher, air pressure inside the cabin drops fast."
+            if "window" in clean_topic.lower() or "hole" in clean_topic.lower():
+                hook = "Every airplane window hides a tiny hole near the bottom to stop shattering."
+            else:
+                hook = "When your plane climbs higher, air pressure inside the cabin drops fast."
         elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
             hook = "Most people think noise cancelling headphones block sound with thick foam, but they do not."
         elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
@@ -228,9 +231,14 @@ def _build_scene_list(
                     break
     else:
         if domain == "airplane":
-            body_sentences.append(
-                "Trapped air behind your eardrum pushes outward until the membrane stretches tight."
-            )
+            if "window" in clean_topic.lower() or "hole" in clean_topic.lower():
+                body_sentences.append(
+                    "That bleed hole sends cabin air pressure straight against the strongest outer acrylic pane."
+                )
+            else:
+                body_sentences.append(
+                    "Trapped air behind your eardrum pushes outward until the membrane stretches tight."
+                )
         elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
             body_sentences.append(
                 "Tiny microphones sample outside noise, and a processor builds the exact mirror-opposite sound wave."
@@ -290,7 +298,10 @@ def _build_scene_list(
             ending = "Once those opposing physical forces reach equilibrium, the system locks into perfect stability!"
     else:
         if domain == "airplane":
-            ending = "When you yawn or swallow, a tiny tube opens and equalizes the pressure with a pop!"
+            if "window" in clean_topic.lower() or "hole" in clean_topic.lower():
+                ending = "So if the outer pane ever failed, the sealed middle pane remains intact to protect every passenger!"
+            else:
+                ending = "When you yawn or swallow, a tiny tube opens and equalizes the pressure with a pop!"
         elif domain == "acoustic":
             ending = "When those two opposite waves collide inside your ear cup, they cancel each other into silence!"
         elif domain == "cyber":
