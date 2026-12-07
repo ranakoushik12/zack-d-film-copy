@@ -155,94 +155,156 @@ def _build_scene_list(
     raw_facts = [f for f in research.get("facts", []) if len(f.split()) >= 6]
     clean_topic = topic.rstrip("?!. ")
 
-    # Craft Beat 1: MYTH / INTAKE
-    if domain == "airplane":
-        hook = "When your plane climbs higher, air pressure inside the cabin drops fast."
-    elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
-        hook = "Most people think noise cancelling headphones block sound with thick foam, but they do not."
-    elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
-        hook = "You assume a wrong password fails instantly, yet some servers leak clues one letter at a time."
-    elif "tickle" in clean_topic.lower():
-        hook = "You can make anyone else laugh by tickling them, yet trying it on yourself feels like nothing."
-    elif clean_topic.lower().startswith("why "):
-        subject = clean_topic[4:].strip().lower()
-        hook = f"Most people miss what happens during {subject}, because the real trigger runs underneath."
-    elif clean_topic.lower().startswith(("how ", "what ")):
-        hook = f"Look past the surface of {clean_topic.lower()}, because an invisible mechanism drives everything."
+    # Craft Beat 1: MYTH / INTAKE (strictly character- & organ-free when is_non_char is True)
+    if is_non_char:
+        if domain == "airplane":
+            hook = "As an aircraft climbs toward cruising altitude, outside air pressure drops rapidly."
+        elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
+            hook = "Noise cancelling systems do not rely on thick foam alone to block sound waves."
+        elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
+            hook = "A wrong digital credential appears instant, yet timing gates can leak character clues."
+        elif clean_topic.lower().startswith("why "):
+            subject = clean_topic[4:].strip().lower()
+            hook = f"Behind {subject}, an invisible physical pressure and wave system drives the effect."
+        elif clean_topic.lower().startswith(("how ", "what ")):
+            hook = f"Look past the surface of {clean_topic.lower()}, because precision mechanics drive every stage."
+        else:
+            hook = f"{clean_topic} looks simple on the surface, yet opposing physical forces drive the mechanism."
     else:
-        hook = f"Most people assume {clean_topic.lower()} is simple, yet the hidden mechanism is far sharper."
+        if domain == "airplane":
+            hook = "When your plane climbs higher, air pressure inside the cabin drops fast."
+        elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
+            hook = "Most people think noise cancelling headphones block sound with thick foam, but they do not."
+        elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
+            hook = "You assume a wrong password fails instantly, yet some servers leak clues one letter at a time."
+        elif "tickle" in clean_topic.lower():
+            hook = "You can make anyone else laugh by tickling them, yet trying it on yourself feels like nothing."
+        elif clean_topic.lower().startswith("why "):
+            subject = clean_topic[4:].strip().lower()
+            hook = f"Most people miss what happens during {subject}, because the real trigger runs underneath."
+        elif clean_topic.lower().startswith(("how ", "what ")):
+            hook = f"Look past the surface of {clean_topic.lower()}, because an invisible mechanism drives everything."
+        else:
+            hook = f"Most people assume {clean_topic.lower()} is simple, yet the hidden mechanism is far sharper."
 
     # Craft Beat 2: MECHANISM / INVERSION
     body_sentences: list[str] = []
     max_words_per_sentence = 15 if target_duration <= 14 else 18
     needed_body = max(1, scene_count - 2)
+    organ_or_char_words = (
+        "ear", "eardrum", "brain", "heart", "skull", "skin", "yawn", "swallow",
+        "person", "people", "human", "fingers", "cerebellum", "body", "blood",
+        "lung", "muscle", "eye", "mouth", "jaw", "hand", "passenger", "doctor",
+    )
 
-    if domain == "airplane":
-        body_sentences.append(
-            "Trapped air behind your eardrum pushes outward until the membrane stretches tight."
-        )
-    elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
-        body_sentences.append(
-            "Tiny microphones sample outside noise, and a processor builds the exact mirror-opposite sound wave."
-        )
-    elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
-        body_sentences.append(
-            "A mismatch stops immediately, whereas each correct character adds a measurable millisecond check."
-        )
+    if is_non_char:
+        if domain == "airplane":
+            body_sentences.append(
+                "Differential pressure builds across sealed chambers whenever external atmospheric density changes faster than airflow."
+            )
+        elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
+            body_sentences.append(
+                "Tiny microphones sample ambient waves, and a DSP chip builds the exact mirror-opposite waveform."
+            )
+        elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
+            body_sentences.append(
+                "A mismatch halts immediately, whereas each valid character adds a measurable millisecond verification delay."
+            )
+        else:
+            skip_patterns = (
+                "middle english", "etymology", "the word ", "pronunciation",
+                "in 18", "in 19", "stanley hall", "psychologist", "coined", "greek", "latin",
+            )
+            for fact in raw_facts:
+                fl = fact.lower()
+                if any(skip in fl for skip in skip_patterns):
+                    continue
+                if any(re.search(rf"\b{w}s?\b", fl) for w in organ_or_char_words):
+                    continue
+                short = _shorten_fact(fact, max_words=max_words_per_sentence)
+                if short and short not in body_sentences and len(short.split()) >= 5:
+                    body_sentences.append(short)
+                if len(body_sentences) >= needed_body:
+                    break
     else:
-        skip_patterns = (
-            "middle english", "etymology", "the word ", "pronunciation",
-            "in 18", "in 19", "stanley hall", "psychologist", "coined", "greek", "latin",
-        )
-        for fact in raw_facts:
-            fl = fact.lower()
-            if any(skip in fl for skip in skip_patterns):
-                continue
-            short = _shorten_fact(fact, max_words=max_words_per_sentence)
-            if short and short not in body_sentences and len(short.split()) >= 5:
-                body_sentences.append(short)
-            if len(body_sentences) >= needed_body:
-                break
+        if domain == "airplane":
+            body_sentences.append(
+                "Trapped air behind your eardrum pushes outward until the membrane stretches tight."
+            )
+        elif domain == "acoustic" and ("headphone" in clean_topic.lower() or "noise" in clean_topic.lower()):
+            body_sentences.append(
+                "Tiny microphones sample outside noise, and a processor builds the exact mirror-opposite sound wave."
+            )
+        elif domain == "cyber" and ("password" in clean_topic.lower() or "delay" in clean_topic.lower()):
+            body_sentences.append(
+                "A mismatch stops immediately, whereas each correct character adds a measurable millisecond check."
+            )
+        else:
+            skip_patterns = (
+                "middle english", "etymology", "the word ", "pronunciation",
+                "in 18", "in 19", "stanley hall", "psychologist", "coined", "greek", "latin",
+            )
+            for fact in raw_facts:
+                fl = fact.lower()
+                if any(skip in fl for skip in skip_patterns):
+                    continue
+                short = _shorten_fact(fact, max_words=max_words_per_sentence)
+                if short and short not in body_sentences and len(short.split()) >= 5:
+                    body_sentences.append(short)
+                if len(body_sentences) >= needed_body:
+                    break
 
     while len(body_sentences) < needed_body:
         if domain == "acoustic":
             body_sentences.append(
                 "Its peaks and valleys match the outside noise, flipped one hundred eighty degrees."
             )
-        elif "tickle" in clean_topic.lower():
+        elif not is_non_char and "tickle" in clean_topic.lower():
             body_sentences.append(
                 "Inside your skull, the cerebellum sends a predictive copy before your fingers touch skin."
             )
         elif domain == "cyber":
             body_sentences.append(
-                "Every matching letter stretches the response time by a tiny fraction of a second."
+                "Every matching character stretches the response time by a tiny fraction of a second."
             )
-        elif domain == "brain":
+        elif domain == "brain" and not is_non_char:
             body_sentences.append(
                 "Inside your neural network, an internal model predicts your motion milliseconds early."
             )
         else:
             body_sentences.append(
-                "Inside the system, opposing forces align in real time before you ever notice."
+                "Inside the apparatus, opposing forces align in real time across precision wave and valve stages."
             )
 
     # Craft Beat 3: PROOF / RESOLUTION
-    if domain == "airplane":
-        ending = "When you yawn or swallow, a tiny tube opens and equalizes the pressure with a pop!"
-    elif domain == "acoustic":
-        ending = "When those two opposite waves collide inside your ear cup, they cancel each other into silence!"
-    elif domain == "cyber":
-        ending = "By timing each response, an attacker reads those millisecond clues to recover the whole password!"
-    elif "tickle" in clean_topic.lower():
-        ending = "Because your brain predicts your own touch, it cancels the surprise signal before you feel it!"
-    elif domain == "brain":
-        ending = "Because the brain anticipates its own signal, the incoming shock cancels out completely!"
-    elif domain == "space":
-        ending = "Even microscopic shifts in orbital energy reshape entire worlds across cosmic time!"
-    elif domain == "physics":
-        ending = "Once those precision forces lock together, simple geometry creates extraordinary motion!"
+    if is_non_char:
+        if domain == "airplane":
+            ending = "Once equalization valves open, internal and ambient air pressures balance out cleanly in milliseconds!"
+        elif domain == "acoustic":
+            ending = "When those two opposite waves collide inside the acoustic chamber, they cancel into silence!"
+        elif domain == "cyber":
+            ending = "Timing each response exposes those millisecond gates to reveal the full sequence!"
+        elif domain == "space":
+            ending = "Even microscopic shifts in orbital energy reshape entire planetary trajectories over time!"
+        else:
+            ending = "Once those opposing physical forces reach equilibrium, the system locks into perfect stability!"
     else:
-        ending = "And that exact balance repeats quietly every single second!"
+        if domain == "airplane":
+            ending = "When you yawn or swallow, a tiny tube opens and equalizes the pressure with a pop!"
+        elif domain == "acoustic":
+            ending = "When those two opposite waves collide inside your ear cup, they cancel each other into silence!"
+        elif domain == "cyber":
+            ending = "By timing each response, an attacker reads those millisecond clues to recover the whole password!"
+        elif "tickle" in clean_topic.lower():
+            ending = "Because your brain predicts your own touch, it cancels the surprise signal before you feel it!"
+        elif domain == "brain":
+            ending = "Because the brain anticipates its own signal, the incoming shock cancels out completely!"
+        elif domain == "space":
+            ending = "Even microscopic shifts in orbital energy reshape entire worlds across cosmic time!"
+        elif domain == "physics":
+            ending = "Once those precision forces lock together, simple geometry creates extraordinary motion!"
+        else:
+            ending = "And that exact balance repeats quietly every single second!"
 
     if target_duration <= 14:
         hook = _shorten_fact(hook, max_words=16) or hook
@@ -251,9 +313,16 @@ def _build_scene_list(
     # Trim or expand to exact scene_count
     sentences = sentences[:scene_count]
 
-    # Assign 3D presets per scene for visual variety (always include human/domain mix)
+    # Assign 3D presets per scene (strictly non-character lab presets in non_character mode)
     if domain in ("cyber", "acoustic"):
         preset_rotation = [VISUAL_PRESETS[domain]]
+    elif is_non_char:
+        non_char_domain = domain if domain in ("space", "physics", "energy", "cyber", "acoustic") else "physics"
+        preset_rotation = [
+            VISUAL_PRESETS["energy"],
+            VISUAL_PRESETS[non_char_domain],
+            VISUAL_PRESETS["cyber"],
+        ]
     else:
         preset_rotation = [
             VISUAL_PRESETS["human"],
@@ -295,7 +364,20 @@ def _build_scene_list(
         else:
             char_desc = "Original rigged stylized human hero (sculpted face, expressive eyes, 5-finger hands, casual jacket & jeans)."
 
-        if idx == 0:
+        if is_non_char:
+            if idx == 0:
+                anim = "Orbital telemetry rings lock onto glowing core with smooth kinetic camera push."
+                vis_desc = "Obsidian holographic laboratory stage with glowing cyan and amber telemetry rings."
+                prop_label = "ALTITUDE DROP" if domain == "airplane" else ("+85 dB NOISE" if domain == "acoustic" else "INTAKE")
+            elif idx == len(sentences) - 1:
+                anim = "Macro lock-in reveals stabilized energy core and final equilibrium telemetry proof."
+                vis_desc = "Macro 3D laboratory sweep across stabilized telemetry rings and pressure gauge."
+                prop_label = "BALANCED" if domain == "airplane" else ("0 dB CANCELLED" if domain == "acoustic" else "EQUILIBRIUM")
+            else:
+                anim = "Cross-section telemetry waves and force vectors pulse cleanly to narration."
+                vis_desc = "Obsidian 3D physics core showing opposing wave and differential pressure telemetry."
+                prop_label = "VALVE PRESSURE" if domain == "airplane" else ("ANTI-WAVE -85 dB" if domain == "acoustic" else f"STAGE {idx}")
+        elif idx == 0:
             anim = f"Character enters {env_name} action ({char_action}) with kinetic camera push."
             vis_desc = f"Detailed 3D {env_name.replace('_', ' ')} environment with volumetric-style lighting and depth of field."
             prop_label = "CABIN DROP" if domain == "airplane" else ("+85 dB NOISE" if domain == "acoustic" else "INTAKE")
@@ -345,6 +427,7 @@ def _try_optional_free_llm(
     research: dict[str, Any],
     target_duration: int,
     scene_count: int,
+    style_mode: str = "zack_d_films",
 ) -> dict[str, Any] | None:
     """Optionally use a user-provided free Gemini API key if present in environment."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -355,11 +438,22 @@ def _try_optional_free_llm(
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"gemini-2.0-flash:generateContent?key={api_key}"
     )
+    if style_mode == "non_character":
+        style_rule = (
+            "Tell the story strictly using physical mechanisms, devices, waves, forces, or engineering — "
+            "ZERO human characters and ZERO human body organs/anatomy. "
+            "Use visual_preset from: acoustic_wave, mechanical_physics, energy_core, planetary_cosmos, timing_gate."
+        )
+    else:
+        style_rule = (
+            "You may include an original human character and anatomical/environmental cutaways. "
+            "Use visual_preset from: stylized_human, anatomy_brain, anatomy_heart, planetary_cosmos, mechanical_physics, energy_core."
+        )
     prompt = (
         f"Write an original, punchy {target_duration}-second 3D explainer short script on '{topic}'. "
+        f"{style_rule} "
         f"Return STRICT JSON with keys: title, opening_hook, ending, scenes (list of {scene_count} objects, "
-        "each with narration (1 short sentence), visual_preset (one of stylized_human, anatomy_brain, "
-        "anatomy_heart, planetary_cosmos, mechanical_physics, energy_core), visual_description, "
+        "each with narration (1 short sentence), visual_preset, visual_description, "
         "camera_movement (dolly_in, orbit_right, pan_up, orbit_left, dramatic_push), "
         "character_description, animation_instructions, sound_effect). "
         f"Use these verified facts: {json.dumps(research.get('facts', [])[:5])}"
@@ -457,7 +551,11 @@ def generate_script(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     target_scenes = num_scenes if isinstance(num_scenes, int) else (3 if cfg["video_duration_sec"] <= 14 else 5)
 
     script_data = _try_optional_free_llm(
-        cfg["video_topic"], research, cfg["video_duration_sec"], target_scenes
+        cfg["video_topic"],
+        research,
+        cfg["video_duration_sec"],
+        target_scenes,
+        style_mode=cfg.get("style_mode", "zack_d_films"),
     )
     if script_data is None:
         script_data = _build_scene_list(
