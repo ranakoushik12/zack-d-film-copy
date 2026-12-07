@@ -11,6 +11,7 @@ from typing import Any
 
 from src.config_loader import PROJECT_ROOT, load_config
 from src.generate_script import OUTPUT_SCRIPT_JSON
+from src.scene_context_engine import enrich_scene_with_context_plan
 
 BLENDER_SCRIPT = PROJECT_ROOT / "blender" / "scene_builder.py"
 CHARACTER_SCRIPT = PROJECT_ROOT / "blender" / "character_rig.py"
@@ -64,9 +65,10 @@ def generate_scenes(cfg: dict[str, Any] | None = None) -> list[Path]:
     generated: list[Path] = []
     for scene in script_data["scenes"]:
         idx = int(scene["scene_number"])
+        enriched = enrich_scene_with_context_plan(scene, idx)
         spec_path = SCENES_DIR / f"scene_{idx:02d}_spec.json"
         blend_path = SCENES_DIR / f"scene_{idx:02d}.blend"
-        spec_path.write_text(json.dumps(scene, indent=2), encoding="utf-8")
+        spec_path.write_text(json.dumps(enriched, indent=2), encoding="utf-8")
 
         cmd = [
             blender_bin,

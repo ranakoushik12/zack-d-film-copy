@@ -235,3 +235,46 @@ def plan_pipeline_scenes(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         for sc in data.get("scenes", [])
     ]
     return generate_full_scene_plan(sentences, topic=topic, style_mode=style_mode)
+
+
+def enrich_scene_with_context_plan(scene: dict[str, Any], scene_number: int) -> dict[str, Any]:
+    """Overlay validated scene_plan.json context fields onto a scene build/animate spec.
+
+    Preserves legacy specialized ear-popping cutaway shots when narration explicitly references ears/eardrums.
+    """
+    narration_low = str(scene.get("narration", "") or "").lower()
+    if any(k in narration_low for k in ("ear", "eardrum", "eustachian", "yawn")):
+        return scene
+
+    if not SCENE_PLAN_PATH.exists():
+        return scene
+
+    try:
+        plan_data = json.loads(SCENE_PLAN_PATH.read_text(encoding="utf-8"))
+        planned_scenes = plan_data.get("scenes", [])
+    except Exception:
+        return scene
+
+    matched = next((p for p in planned_scenes if int(p.get("scene_id", 0)) == int(scene_number)), None)
+    if matched is None and 1 <= int(scene_number) <= len(planned_scenes):
+        matched = planned_scenes[int(scene_number) - 1]
+    if not matched:
+        return scene
+
+    merged = dict(scene)
+    for key in (
+        "environment",
+        "main_subject",
+        "character_pose",
+        "pose_details",
+        "object_placements",
+        "camera_shot",
+        "camera_movement",
+        "camera_direction",
+        "required_3d_assets",
+        "visual_scale",
+        "lighting",
+    ):
+        if key in matched:
+            merged[key] = matched[key]
+    return merged

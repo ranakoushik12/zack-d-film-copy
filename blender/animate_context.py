@@ -119,6 +119,22 @@ def animate_context_pose_and_subjects(
         apply_blink(f0, f1)
         return True
 
+    if pose_key == "sitting" and env_name == "airplane_cabin":
+        for f in (f0, f1):
+            key_pose_bone(rig, "Thigh_L", f, (-86.0, 0.0, 4.0))
+            key_pose_bone(rig, "Thigh_R", f, (-86.0, 0.0, -4.0))
+            key_pose_bone(rig, "Shin_L", f, (86.0, 0.0, 0.0))
+            key_pose_bone(rig, "Shin_R", f, (86.0, 0.0, 0.0))
+        key_pose_bone(rig, "Head", f0, (0.0, 0.0, -18.0))
+        key_pose_bone(rig, "Head", f1, (-4.0, 0.0, -28.0))
+        key_pose_bone(rig, "UpperArm_R", f0, (-45.0, 0.0, -22.0))
+        key_pose_bone(rig, "Forearm_R", f0, (-35.0, 0.0, 0.0))
+        key_pose_bone(rig, "UpperArm_L", f0, (-20.0, 0.0, 10.0))
+        key_facial_shape("HeroHead", "smile", f0, 0.25)
+        key_facial_shape("HeroHead", "jaw_open", f_mid, 0.35)
+        apply_blink(f0, f1)
+        return True
+
     if pose_key == "driving":
         for f in (f0, f1):
             key_pose_bone(rig, "Thigh_L", f, (-86.0, 0.0, 4.0))

@@ -9,6 +9,7 @@ from typing import Any
 
 from src.config_loader import load_config
 from src.generate_scenes import BLENDER_SCRIPT, SCENES_DIR, find_blender_executable
+from src.scene_context_engine import enrich_scene_with_context_plan
 from src.synchronize_audio import OUTPUT_SCENE_TIMINGS
 
 
@@ -28,13 +29,14 @@ def animate_scenes(cfg: dict[str, Any] | None = None) -> list[Path]:
 
     for scene in timings["scenes"]:
         idx = int(scene["scene_number"])
+        enriched = enrich_scene_with_context_plan(scene, idx)
         in_blend = SCENES_DIR / f"scene_{idx:02d}.blend"
         out_blend = SCENES_DIR / f"scene_{idx:02d}_anim.blend"
         spec_path = SCENES_DIR / f"scene_{idx:02d}_timed.json"
         if not in_blend.exists():
             raise FileNotFoundError(f"Missing base scene {in_blend}. Run generate_scenes.py first.")
 
-        spec_path.write_text(json.dumps(scene, indent=2), encoding="utf-8")
+        spec_path.write_text(json.dumps(enriched, indent=2), encoding="utf-8")
         cmd = [
             blender_bin,
             "-b",

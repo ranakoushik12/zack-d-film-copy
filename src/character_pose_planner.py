@@ -202,7 +202,7 @@ def plan_character_pose(
     elif env_key == "car_interior" or action == "driving":
         pose_key = "driving"
 
-    elif env_key == "airplane_cabin" and "sit" in sentence_low:
+    elif env_key == "airplane_cabin":
         pose_key = "sitting"
 
     elif subject_key in ("human_brain", "brain_activity") and has_character:
@@ -249,7 +249,7 @@ def plan_character_pose(
         }
     elif env_key == "airplane_cabin":
         placement = {
-            "location": [-0.28, 0.0, 0.42],
+            "location": [0.05, 0.22, -0.44],
             "rotation_deg": [0.0, 0.0, 0.0],
         }
     else:

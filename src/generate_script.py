@@ -349,6 +349,10 @@ def _build_scene_list(
         if is_non_char:
             return ("modern_room", "none", CAMERA_MOVES[idx % len(CAMERA_MOVES)])
         if domain == "airplane":
+            if "window" in clean_topic.lower() or "hole" in clean_topic.lower():
+                if idx == 0:
+                    return ("outdoor_sky", "none", "tracking")
+                return ("airplane_cabin", "sitting", "smooth_zoom")
             if idx == 0:
                 return ("airplane_cabin", "seated_cabin_reach", "establishing_push")
             if idx == len(sentences) - 1:

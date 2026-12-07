@@ -244,6 +244,24 @@ def plan_camera_direction(
             "focus_subject": "driver_and_dashboard",
         }
 
+    # 8b. Airplane Cabin Interior framing unobstructed aisle 3/4 view toward passenger & window
+    if env_key == "airplane_cabin":
+        return {
+            "primary_shot": "medium",
+            "camera_movement": "smooth_zoom",
+            "shot_sequence": [
+                {
+                    "shot_type": "medium",
+                    "progress_range": [0.0, 1.0],
+                    "location": [-0.64, -1.12, 1.32],
+                    "target": [0.22, 0.16, 1.05],
+                    "focal_mm": 30.0,
+                    "description": "Aisle framing looking past passenger toward the cabin window.",
+                }
+            ],
+            "focus_subject": "cabin_window_and_passenger",
+        }
+
     # 9. Underwater / Ocean / Space / Cabin / Default Human Presenter
     if env_key == "ocean_underwater":
         return {
