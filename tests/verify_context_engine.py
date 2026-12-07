@@ -42,7 +42,7 @@ REQUIRED_CASES: list[dict[str, Any]] = [
         "expected_subject": "human_brain",
         "expected_scale": "anatomical",
         "expected_poses": ("pointing", "talking"),
-        "preview_frames": [("case_2.png", 18)],
+        "preview_frames": [("case_2.png", 6), ("case_2_closeup.png", 42)],
     },
     {
         "id": "case_3",

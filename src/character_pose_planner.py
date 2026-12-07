@@ -229,17 +229,18 @@ def plan_character_pose(
 
     # Placement tailored to the chosen environment & subject
     if pose_key in ("sleeping_back", "sleeping_side", "lying_back") and env_key == "bedroom":
-        # Bed extends along Y with headboard at +Y (0.85) and mattress top around Z=0.52.
-        # Rotation X=-90 deg turns hero +Z head toward +Y pillow and face (-Y) upward (+Z).
+        # Bed extends along Y with headboard at +Y (1.05) and mattress top around Z=0.52.
+        # Placing rig origin (feet z=0) at foot y=-0.88 rotated -90 deg around X puts
+        # feet under blanket at foot of bed and head at y=+0.74 directly on the pillow!
         placement = {
-            "location": [0.0, 0.72, 0.56],
+            "location": [0.0, -0.88, 0.60],
             "rotation_deg": [-90.0, 0.0, 0.0],
         }
     elif pose_key == "pointing" and env_key in ("anatomical_brain", "anatomical_interior"):
         # Character stands on left (-X) gesturing toward floating 3D brain on right (+X)
         placement = {
-            "location": [-0.52, 0.0, 0.0],
-            "rotation_deg": [0.0, 0.0, -25.0],
+            "location": [-0.36, 0.0, 0.0],
+            "rotation_deg": [0.0, 0.0, -20.0],
         }
     elif pose_key == "driving" and env_key == "car_interior":
         placement = {

@@ -180,10 +180,10 @@ def build_bedroom() -> dict[str, Any]:
     _add_area("MoonlightWindowLight", (-1.85, 0.20, 1.45), 110.0, 1.2, color=(0.45, 0.68, 1.0), rot_deg=(0.0, 72.0, 0.0))
     _add_area("BedroomTopFill", (0.2, -0.5, 2.55), 55.0, 2.2, color=(0.75, 0.82, 1.0), rot_deg=(12.0, 0.0, 0.0))
 
-    # Hero placed horizontally at foot y=-0.82 rotated -90° around X so head rests on pillow (y~0.75) facing UP
+    # Hero placed horizontally at foot y=-0.88 rotated -90° around X so head rests on pillow (y~0.75) facing UP
     return {
         "hero_pose": "sleeping_back",
-        "hero_loc": (0.0, -0.82, 0.62),
+        "hero_loc": (0.0, -0.88, 0.60),
         "hero_rot_deg": (-90.0, 0.0, 0.0),
     }
 
@@ -195,8 +195,8 @@ def build_outdoor_sky() -> dict[str, Any]:
     cloud_mat = _mat("CloudWhite", (0.98, 0.99, 1.0, 1.0), roughness=0.92)
     horizon_mat = _mat("DistantHorizonHaze", (0.58, 0.76, 0.94, 1.0), roughness=0.95)
 
-    # Soft distant horizon floor far below aircraft
-    _box("DistantTerrainHaze", (0.0, 8.0, -8.5), (40.0, 40.0, 0.2), horizon_mat)
+    # Vast horizon ground well below flying altitude with no boxy edge or crisp shadow
+    _box("DistantTerrainHaze", (0.0, 18.0, -24.0), (240.0, 240.0, 0.2), horizon_mat)
 
     # Clustered 3D sculpted clouds around flying altitude
     cloud_clusters = [
@@ -362,7 +362,7 @@ def build_anatomical_brain() -> dict[str, Any]:
 
     _box("ClinicalFloor", (0.0, 0.0, -0.02), (8.0, 8.0, 0.04), stage)
     _box("MedicalBackWall", (0.0, 2.8, 2.0), (8.0, 0.15, 4.5), backdrop)
-    _cyl("BrainPedestal", (0.48, 0.0, 0.42), 0.30, 0.84, plinth)
+    _cyl("BrainPedestal", (0.36, 0.0, 0.42), 0.28, 0.84, plinth)
 
     _add_area("ClinicalKey", (-1.5, -2.5, 2.4), 165.0, 2.0, color=(1.0, 0.98, 0.95), rot_deg=(58.0, 0.0, -32.0))
     _add_area("ClinicalRim", (1.6, 1.8, 2.2), 130.0, 1.6, color=(0.35, 0.72, 1.0), rot_deg=(58.0, 0.0, 145.0))
@@ -370,8 +370,8 @@ def build_anatomical_brain() -> dict[str, Any]:
 
     return {
         "hero_pose": "pointing",
-        "hero_loc": (-0.52, 0.0, 0.0),
-        "hero_rot_deg": (0.0, 0.0, -24.0),
+        "hero_loc": (-0.36, 0.0, 0.0),
+        "hero_rot_deg": (0.0, 0.0, -20.0),
     }
 
 

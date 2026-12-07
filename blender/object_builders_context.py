@@ -120,30 +120,25 @@ def build_car_prop(
     _smooth(cabin)
     _parent(cabin, root)
 
-    # Sloped windshield & rear glass panels
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.62, 0.85))
-    windshield = bpy.context.active_object
-    windshield.name = f"{name}_Windshield"
-    windshield.scale = (1.16, 0.26, 0.34)
-    windshield.rotation_euler = (math.radians(-42.0), 0.0, 0.0)
-    windshield.data.materials.append(glass_mat)
-    _parent(windshield, root)
-
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.92, 0.85))
-    rear_win = bpy.context.active_object
-    rear_win.name = f"{name}_RearGlass"
-    rear_win.scale = (1.14, 0.24, 0.32)
-    rear_win.rotation_euler = (math.radians(40.0), 0.0, 0.0)
-    rear_win.data.materials.append(glass_mat)
-    _parent(rear_win, root)
-
-    # Side windows
+    # Flush wraparound cabin glass band (no protruding rotated boxes)
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.15, 0.87))
-    side_glass = bpy.context.active_object
-    side_glass.name = f"{name}_SideGlass"
-    side_glass.scale = (1.30, 1.32, 0.26)
-    side_glass.data.materials.append(glass_mat)
-    _parent(side_glass, root)
+    wrap_glass = bpy.context.active_object
+    wrap_glass.name = f"{name}_CabinGlass"
+    wrap_glass.scale = (1.30, 1.56, 0.25)
+    gbev = wrap_glass.modifiers.new("GlassBevel", "BEVEL")
+    gbev.width = 0.04
+    gbev.segments = 2
+    wrap_glass.data.materials.append(glass_mat)
+    _smooth(wrap_glass)
+    _parent(wrap_glass, root)
+
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.15, 0.87))
+    fb_glass = bpy.context.active_object
+    fb_glass.name = f"{name}_FrontBackGlass"
+    fb_glass.scale = (1.14, 1.70, 0.24)
+    fb_glass.data.materials.append(glass_mat)
+    _smooth(fb_glass)
+    _parent(fb_glass, root)
 
     # Front grille + bumper
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 1.66, 0.40))
@@ -177,21 +172,26 @@ def build_car_prop(
         ("RR", 0.74, -1.02),
     ]
     for wtag, wx, wy in wheel_coords:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.31, depth=0.22, location=(wx, wy, 0.31))
+        bpy.ops.object.empty_add(type="PLAIN_AXES", location=(wx, wy, 0.31))
+        axle = bpy.context.active_object
+        axle.name = f"WheelAxle_{wtag}"
+        _parent(axle, root)
+
+        bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.31, depth=0.22, location=(0.0, 0.0, 0.0))
         tire = bpy.context.active_object
         tire.name = f"CarWheel_{wtag}"
         tire.rotation_euler = (0.0, math.radians(90.0), 0.0)
         tire.data.materials.append(tire_mat)
         _smooth(tire)
-        _parent(tire, root)
+        _parent(tire, axle)
 
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.19, depth=0.23, location=(wx, wy, 0.31))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.19, depth=0.23, location=(0.0, 0.0, 0.0))
         rim = bpy.context.active_object
         rim.name = f"CarRim_{wtag}"
         rim.rotation_euler = (0.0, math.radians(90.0), 0.0)
         rim.data.materials.append(rim_mat)
         _smooth(rim)
-        _parent(rim, root)
+        _parent(rim, axle)
 
     return root
 

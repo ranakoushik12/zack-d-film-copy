@@ -152,8 +152,8 @@ def build_scene_plan_for_sentence(
         elif env_info["environment_key"] in ("highway", "city_street"):
             object_placements["car"] = {"location": [0.0, 0.0, 0.0], "state": "driving_moving"}
     elif subj_key in ("human_brain", "brain_activity"):
-        x_off = 0.48 if pose_info.get("character_present") else 0.0
-        z_off = 1.28 if pose_info.get("character_present") else 1.15
+        x_off = 0.36 if pose_info.get("character_present") else 0.0
+        z_off = 1.24 if pose_info.get("character_present") else 1.15
         object_placements[subj_key] = {"location": [x_off, 0.0, z_off], "state": subject_info.get("activity_mode", "none")}
     elif subj_key in ("neurons", "brain_cells"):
         object_placements[subj_key] = {"location": [0.0, 0.0, 1.05], "state": "microscopic_active"}

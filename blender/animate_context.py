@@ -48,14 +48,14 @@ def animate_context_pose_and_subjects(
         car.location = (base_loc[0], base_loc[1] + 2.8, 0.0)
         car.keyframe_insert(data_path="location", frame=f1)
 
-        # Rotate all 4 wheels smoothly around X as the car drives along +Y
-        for wname in ("CarWheel_FL", "CarWheel_FR", "CarWheel_RL", "CarWheel_RR"):
-            wobj = bpy.data.objects.get(wname)
-            if wobj:
-                wobj.rotation_euler = (0.0, math.radians(90.0), 0.0)
-                wobj.keyframe_insert(data_path="rotation_euler", frame=f0)
-                wobj.rotation_euler = (math.radians(-540.0), math.radians(90.0), 0.0)
-                wobj.keyframe_insert(data_path="rotation_euler", frame=f1)
+        # Rotate all 4 WheelAxle empties cleanly around world X with zero gimbal tumble
+        for wtag in ("FL", "FR", "RL", "RR"):
+            axle = bpy.data.objects.get(f"WheelAxle_{wtag}")
+            if axle:
+                axle.rotation_euler = (0.0, 0.0, 0.0)
+                axle.keyframe_insert(data_path="rotation_euler", frame=f0)
+                axle.rotation_euler = (math.radians(-540.0), 0.0, 0.0)
+                axle.keyframe_insert(data_path="rotation_euler", frame=f1)
 
     brain = bpy.data.objects.get("HumanBrain")
     if brain:
