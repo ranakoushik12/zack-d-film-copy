@@ -81,9 +81,10 @@ BONUS_DISCRIMINATION_PROMPTS = [
 
 
 def _find_blender() -> str | None:
-    env_bin = os.environ.get("BLENDER_BIN")
-    if env_bin and Path(env_bin).exists():
-        return env_bin
+    for env_var in ("BLENDER_PATH", "BLENDER_BIN"):
+        env_bin = os.environ.get(env_var)
+        if env_bin and Path(env_bin).exists():
+            return env_bin
     for cand in ("blender", "/usr/local/bin/blender", "/usr/bin/blender"):
         found = shutil.which(cand) if not cand.startswith("/") else (cand if Path(cand).exists() else None)
         if found:
