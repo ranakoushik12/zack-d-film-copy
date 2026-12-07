@@ -18,6 +18,8 @@ from src.object_validator import validate_script_objects
 from src.quality_check import run_quality_check
 from src.render_video import render_all_scenes, render_keyframe_checks
 from src.research import research_topic
+from src.scene_context_engine import plan_pipeline_scenes
+from src.scene_validation import validate_full_scene_plan
 from src.script_objects import plan_and_build_script_objects
 from src.synchronize_audio import synchronize_audio
 
@@ -77,7 +79,13 @@ def main() -> None:
     def _plan_and_validate() -> None:
         manifest = plan_and_build_script_objects(cfg)
         val_report = validate_script_objects(cfg)
-        print(f"Objects planned: {manifest['unique_objects']} | Validated contexts: {val_report['generated_context_environments']}")
+        scene_plan = plan_pipeline_scenes(cfg)
+        sem_val = validate_full_scene_plan(scene_plan)
+        print(
+            f"Objects planned: {manifest['unique_objects']} | "
+            f"Validated contexts: {val_report['generated_context_environments']} | "
+            f"Context scene validation: {sem_val['passed_scenes']}/{sem_val['total_scenes']} passed"
+        )
     _run_stage("objects_validate", _plan_and_validate)
 
     print("=== Step 6: Generate SRT & ASS subtitles ===")

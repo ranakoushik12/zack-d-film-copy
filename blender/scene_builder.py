@@ -22,8 +22,13 @@ PROJECT_ROOT = BLENDER_DIR.parent
 if str(BLENDER_DIR) not in sys.path:
     sys.path.insert(0, str(BLENDER_DIR))
 
+from animate_context import animate_context_pose_and_subjects  # noqa: E402
+from camera_director import animate_directed_camera, setup_directed_camera  # noqa: E402
 from environments import ENV_BUILDERS  # noqa: E402
 from object_builders import spawn_manifest_objects  # noqa: E402
+from object_builders_context import spawn_context_subjects  # noqa: E402
+
+ASSETS_MODELS_DIR = PROJECT_ROOT / "assets" / "models"
 
 HERO_CHAR_BLEND = PROJECT_ROOT / "assets" / "characters" / "hero_character.blend"
 
@@ -70,7 +75,10 @@ def _ensure_hero_blend() -> Path:
     )
 
 
-def _append_hero_character(location: tuple[float, float, float]) -> bpy.types.Object | None:
+def _append_hero_character(
+    location: tuple[float, float, float],
+    rotation_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> bpy.types.Object | None:
     """Append the rigged HeroRig and all character meshes from hero_character.blend."""
     hero_path = _ensure_hero_blend()
     with bpy.data.libraries.load(str(hero_path), link=False) as (data_from, data_to):
@@ -85,6 +93,7 @@ def _append_hero_character(location: tuple[float, float, float]) -> bpy.types.Ob
 
     if rig is not None:
         rig.location = location
+        rig.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
     return rig
 
 
@@ -118,14 +127,25 @@ def build_scene(spec: dict[str, Any], out_blend: Path) -> None:
     env_builder = ENV_BUILDERS.get(env_name, ENV_BUILDERS["modern_room"])
     env_info = env_builder()
 
-    if env_info.get("hero_pose") != "none":
-        hero_loc = env_info.get("hero_loc", (0.0, 0.0, 0.0))
-        _append_hero_character(hero_loc)
+    pose_details = spec.get("pose_details", {}) or {}
+    char_allowed = pose_details.get("character_present", env_info.get("hero_pose") != "none")
+    if char_allowed and env_info.get("hero_pose") != "none":
+        placement = pose_details.get("placement", {}) or {}
+        hero_loc = tuple(placement.get("location", env_info.get("hero_loc", (0.0, 0.0, 0.0))))
+        hero_rot = tuple(placement.get("rotation_deg", env_info.get("hero_rot_deg", (0.0, 0.0, 0.0))))
+        _append_hero_character(
+            (float(hero_loc[0]), float(hero_loc[1]), float(hero_loc[2])),
+            (float(hero_rot[0]), float(hero_rot[1]), float(hero_rot[2])),
+        )
 
+    spawn_context_subjects(spec, models_dir=ASSETS_MODELS_DIR)
     spawn_manifest_objects(spec)
 
     focus_loc = (0.05, 0.05, 1.18) if env_name == "airplane_cabin" else (0.0, 0.0, 1.25)
-    _setup_camera_and_dof(env_name, focus_loc)
+    if spec.get("camera_direction"):
+        setup_directed_camera(spec, env_name, focus_loc)
+    else:
+        _setup_camera_and_dof(env_name, focus_loc)
 
     out_blend.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out_blend))
@@ -179,8 +199,18 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
     action = spec.get("character_action", "seated_cabin_reach")
     cam_move = spec.get("camera_movement", "establishing_push")
 
-    # 1. Animate Rigged Character (Posture, Limbs, 5-Finger Curl, Head & Facial Shape Keys)
-    if rig:
+    # 1. Animate Rigged Character (Context-aware semantic pose OR legacy cabin actions)
+    handled_context = animate_context_pose_and_subjects(
+        rig,
+        spec,
+        f0,
+        f_mid,
+        f1,
+        _key_pose_bone,
+        _key_facial_shape,
+        _apply_blink,
+    )
+    if rig and not handled_context:
         if env_name == "airplane_cabin":
             # Seated posture (hero_loc world Z=-0.44 already aligns Pelvis onto seat base!)
             for f in (f0, f_mid, f1):
@@ -313,7 +343,9 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
             sobj.keyframe_insert(data_path="rotation_euler", frame=f1)
 
     # 3. Dynamic Camera Choreography & Focus Target (100% unobstructed angles)
-    if cam and target:
+    if spec.get("camera_direction") and cam and target:
+        animate_directed_camera(spec, f0, f1)
+    elif cam and target:
         if env_name == "airplane_cabin" and action == "expression_ear_react":
             # Unobstructed aisle 3/4 close-up reaction push-in (face + raised L hand + blue window)
             target.location = (0.02, 0.20, 1.06)

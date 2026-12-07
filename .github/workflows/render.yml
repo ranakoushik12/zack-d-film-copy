@@ -63,6 +63,7 @@ on:
           - script_and_voice_only
           - from_script_md
           - keyframe_check
+          - context_engine_test
 
 jobs:
   produce-video:
@@ -158,7 +159,11 @@ jobs:
           RENDERING_QUALITY: ${{ inputs.rendering_quality }}
           TTS_VOICE: ${{ inputs.tts_voice }}
         run: |
-          xvfb-run -a -s "-screen 0 1280x1280x24" python3 -u src/run_pipeline.py --mode "${{ inputs.mode || 'full_pipeline' }}"
+          if [ "${{ inputs.mode }}" = "context_engine_test" ]; then
+            xvfb-run -a -s "-screen 0 1280x1280x24" python3 -u tests/verify_context_engine.py --render-blender
+          else
+            xvfb-run -a -s "-screen 0 1280x1280x24" python3 -u src/run_pipeline.py --mode "${{ inputs.mode || 'full_pipeline' }}"
+          fi
 
       - name: Upload Finished Video & Production Artifacts
         if: always()
@@ -172,6 +177,10 @@ jobs:
             output/subtitles.srt
             output/quality_report.json
             output/keyframe_checks
+            output/context_previews
+            output/context_test_plans.json
+            output/scene_plan.json
+            output/scene_validation_report.json
             script.md
           if-no-files-found: warn
 

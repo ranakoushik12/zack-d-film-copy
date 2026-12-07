@@ -1,0 +1,127 @@
+"""Context-Aware Pose & Subject Motion Animation for Blender 4.2.3 LTS."""
+from __future__ import annotations
+
+import math
+from typing import Any, Callable
+
+import bpy
+
+
+def animate_context_pose_and_subjects(
+    rig: bpy.types.Object | None,
+    spec: dict[str, Any],
+    f0: int,
+    f_mid: int,
+    f1: int,
+    key_pose_bone: Callable[..., None],
+    key_facial_shape: Callable[..., None],
+    apply_blink: Callable[[int, int], None],
+) -> bool:
+    """Animate semantic character poses and context subjects (Car, SkyAirplane, Brain).
+
+    Returns True if a context-specific pose/animation handled the rig/scene.
+    """
+    pose_details = spec.get("pose_details", {}) or {}
+    pose_key = str(spec.get("character_pose", "") or pose_details.get("pose_key", "") or "").lower()
+    env_name = str(spec.get("environment", "") or "").lower()
+    eyes_closed = bool(pose_details.get("eyes_closed", False))
+
+    # 1. Animate Context Subjects (Flying Airplane, Driving Car, Glowing Brain)
+    plane = bpy.data.objects.get("SkyAirplane")
+    if plane and env_name == "outdoor_sky":
+        base_loc = tuple(plane.location)
+        plane.location = (base_loc[0], base_loc[1] - 0.8, base_loc[2] - 0.15)
+        plane.rotation_euler = (math.radians(4.0), math.radians(-11.0), math.radians(2.0))
+        plane.keyframe_insert(data_path="location", frame=f0)
+        plane.keyframe_insert(data_path="rotation_euler", frame=f0)
+
+        plane.location = (base_loc[0], base_loc[1] + 2.2, base_loc[2] + 0.18)
+        plane.rotation_euler = (math.radians(5.0), math.radians(-6.0), math.radians(0.0))
+        plane.keyframe_insert(data_path="location", frame=f1)
+        plane.keyframe_insert(data_path="rotation_euler", frame=f1)
+
+    car = bpy.data.objects.get("CarMain")
+    if car and env_name in ("highway", "city_street"):
+        base_loc = tuple(car.location)
+        car.location = (base_loc[0], base_loc[1] - 0.8, 0.0)
+        car.keyframe_insert(data_path="location", frame=f0)
+        car.location = (base_loc[0], base_loc[1] + 2.8, 0.0)
+        car.keyframe_insert(data_path="location", frame=f1)
+
+        # Rotate all 4 wheels smoothly around X as the car drives along +Y
+        for wname in ("CarWheel_FL", "CarWheel_FR", "CarWheel_RL", "CarWheel_RR"):
+            wobj = bpy.data.objects.get(wname)
+            if wobj:
+                wobj.rotation_euler = (0.0, math.radians(90.0), 0.0)
+                wobj.keyframe_insert(data_path="rotation_euler", frame=f0)
+                wobj.rotation_euler = (math.radians(-540.0), math.radians(90.0), 0.0)
+                wobj.keyframe_insert(data_path="rotation_euler", frame=f1)
+
+    brain = bpy.data.objects.get("HumanBrain")
+    if brain:
+        base_loc = tuple(brain.location)
+        brain.rotation_euler = (0.0, 0.0, math.radians(-12.0))
+        brain.keyframe_insert(data_path="rotation_euler", frame=f0)
+        brain.rotation_euler = (0.0, 0.0, math.radians(18.0))
+        brain.keyframe_insert(data_path="rotation_euler", frame=f1)
+
+    # 2. Animate Rigged Character by Semantic Pose
+    if not rig:
+        return True
+
+    if pose_key in ("sleeping_back", "sleeping_side", "lying_back"):
+        # Relaxed arms resting softly by body, gentle breathing in chest, eyes closed if asleep
+        key_pose_bone(rig, "Head", f0, (4.0, 0.0, 6.0))
+        key_pose_bone(rig, "Head", f1, (6.0, 0.0, -4.0))
+        key_pose_bone(rig, "Chest", f0, (0.0, 0.0, 0.0))
+        key_pose_bone(rig, "Chest", f_mid, (-3.0, 0.0, 0.0))
+        key_pose_bone(rig, "Chest", f1, (0.0, 0.0, 0.0))
+        key_pose_bone(rig, "UpperArm_L", f0, (4.0, 0.0, 14.0))
+        key_pose_bone(rig, "UpperArm_R", f0, (4.0, 0.0, -14.0))
+        key_pose_bone(rig, "Forearm_L", f0, (-12.0, 0.0, 0.0))
+        key_pose_bone(rig, "Forearm_R", f0, (-12.0, 0.0, 0.0))
+        if eyes_closed:
+            key_facial_shape("HeroUpperLid", "blink", f0, 1.0)
+            key_facial_shape("HeroUpperLid", "blink", f_mid, 1.0)
+            key_facial_shape("HeroUpperLid", "blink", f1, 1.0)
+        return True
+
+    if pose_key == "pointing":
+        # Presenter stands beside HumanBrain (+X) gesturing gently toward it with right arm
+        key_pose_bone(rig, "Head", f0, (0.0, 0.0, 12.0))
+        key_pose_bone(rig, "Head", f_mid, (-2.0, 0.0, 16.0))
+        key_pose_bone(rig, "Head", f1, (0.0, 0.0, 6.0))
+        key_pose_bone(rig, "Spine", f0, (0.0, 0.0, 8.0))
+        key_pose_bone(rig, "Spine", f1, (2.0, 0.0, 12.0))
+
+        # Left arm raised gracefully across/toward +X subject
+        key_pose_bone(rig, "UpperArm_L", f0, (-42.0, 0.0, -18.0))
+        key_pose_bone(rig, "UpperArm_L", f_mid, (-68.0, 0.0, -24.0))
+        key_pose_bone(rig, "UpperArm_L", f1, (-58.0, 0.0, -20.0))
+        key_pose_bone(rig, "Forearm_L", f0, (-48.0, 0.0, 0.0))
+        key_pose_bone(rig, "Forearm_L", f_mid, (-25.0, 0.0, 0.0))
+        key_pose_bone(rig, "Forearm_L", f1, (-32.0, 0.0, 0.0))
+
+        key_pose_bone(rig, "UpperArm_R", f0, (-14.0, 0.0, -12.0))
+        key_pose_bone(rig, "Forearm_R", f0, (-38.0, 0.0, 0.0))
+
+        key_facial_shape("HeroHead", "smile", f0, 0.35)
+        key_facial_shape("HeroHead", "jaw_open", f_mid, 0.45)
+        key_facial_shape("HeroHead", "jaw_open", f1, 0.12)
+        apply_blink(f0, f1)
+        return True
+
+    if pose_key == "driving":
+        for f in (f0, f1):
+            key_pose_bone(rig, "Thigh_L", f, (-86.0, 0.0, 4.0))
+            key_pose_bone(rig, "Thigh_R", f, (-86.0, 0.0, -4.0))
+            key_pose_bone(rig, "Shin_L", f, (86.0, 0.0, 0.0))
+            key_pose_bone(rig, "Shin_R", f, (86.0, 0.0, 0.0))
+            key_pose_bone(rig, "UpperArm_L", f, (-60.0, 0.0, 8.0))
+            key_pose_bone(rig, "UpperArm_R", f, (-60.0, 0.0, -8.0))
+            key_pose_bone(rig, "Forearm_L", f, (-42.0, 0.0, 0.0))
+            key_pose_bone(rig, "Forearm_R", f, (-42.0, 0.0, 0.0))
+        apply_blink(f0, f1)
+        return True
+
+    return False

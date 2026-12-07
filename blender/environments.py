@@ -456,10 +456,13 @@ def build_historical_courtyard() -> dict[str, Any]:
     return {"hero_pose": "standing_explain", "hero_loc": (0.0, 0.0, 0.0), "prop_obj": prop}
 
 
+from environments_context import CONTEXT_ENV_BUILDERS  # noqa: E402
+
 ENV_BUILDERS = {
     "airplane_cabin": build_airplane_cabin,
     "modern_room": build_modern_room,
     "anatomical_interior": build_anatomical_interior,
     "space_cosmos": build_space_cosmos,
     "historical_courtyard": build_historical_courtyard,
+    **CONTEXT_ENV_BUILDERS,
 }
