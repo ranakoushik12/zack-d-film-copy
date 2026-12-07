@@ -87,24 +87,35 @@ function buildSceneObjectsFromTimings(timings) {
       holder.add(sky);
       skyClouds.push(sky);
     } else if (ctxProps.includes('runway_ground')) {
-      holder.add(makeRunwayGround());
+      const rw = makeRunwayGround();
+      rw.userData.animType = 'grounded_static';
+      holder.add(rw);
     }
     if (ctxProps.includes('ocean_water') || ctxProps.includes('ocean_surface')) {
-      holder.add(makeOceanWater());
+      const ow = makeOceanWater();
+      ow.userData.animType = 'grounded_static';
+      holder.add(ow);
     }
     if (ctxProps.includes('road_ground')) {
-      holder.add(makeRoadGround());
+      const rd = makeRoadGround();
+      rd.userData.animType = 'grounded_static';
+      holder.add(rd);
     }
     if (ctxProps.includes('desk_surface')) {
       const desk = makeDeskSurface();
       desk.position.set(0, -0.45, 0);
+      desk.userData.animType = 'grounded_static';
       holder.add(desk);
     }
     if (ctxProps.includes('manifold_ducts')) {
-      holder.add(makeManifoldDucts());
+      const ducts = makeManifoldDucts();
+      ducts.userData.animType = 'grounded_static';
+      holder.add(ducts);
     }
     if (ctxProps.includes('support_pedestal')) {
-      holder.add(makeSupportPedestal());
+      const ped = makeSupportPedestal();
+      ped.userData.animType = 'grounded_static';
+      holder.add(ped);
     }
 
     // 2. Mount validated 3D objects & attach desk peripherals cleanly to generated computer
@@ -347,7 +358,7 @@ function updateLab(shot, local, t) {
               sp.position.y = p.baseY + Math.cos(t * 4.8 + p.phase) * 0.16;
             });
           }
-          obj.rotation.y = lerp(-0.35, 0.35, k);
+          obj.rotation.y = 0;
         } else if (at === 'valve_open') {
           const { disc, flowRing, flowParticles } = obj.userData;
           const openRatio = Math.min(1.0, k * 1.35);
@@ -361,7 +372,7 @@ function updateLab(shot, local, t) {
               sp.visible = openRatio > 0.15;
             });
           }
-          obj.rotation.y = lerp(-0.35, 0.35, k);
+          obj.rotation.y = 0;
         } else {
           obj.rotation.y = t * 0.85;
           obj.position.y = Math.sin(t * 2.5) * 0.08;

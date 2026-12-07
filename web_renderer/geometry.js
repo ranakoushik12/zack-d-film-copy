@@ -676,14 +676,14 @@ export function makeManifoldDucts() {
   const g = new THREE.Group();
   const pipeMat = mat(PALETTE.titanium, { roughness: 0.25, metalness: 0.85 });
   const ringGlow = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.2 });
-  for (const sx of [-1.42, 1.42]) {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.05, 24), pipeMat);
+  for (const sx of [-1.25, 1.25]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.20, 24), pipeMat);
     pipe.rotation.z = Math.PI / 2;
     pipe.position.x = sx;
     g.add(pipe);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 12, 28), ringGlow);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 12, 28), ringGlow);
     ring.rotation.y = Math.PI / 2;
-    ring.position.x = sx * 0.68;
+    ring.position.x = sx * 0.72;
     g.add(ring);
   }
   return g;

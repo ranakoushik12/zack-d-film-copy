@@ -271,12 +271,7 @@ def analyze_scene_objects(scene: dict[str, Any], style_mode: str = "zack_d_films
     """Inspect a single script scene and produce concrete 3D object blueprints to build/render."""
     is_non_char = (style_mode == "non_character")
     env_name = scene.get("environment", "modern_room")
-    text = " ".join(
-        [
-            str(scene.get("narration", "")),
-            str(scene.get("prop_label", "")),
-        ]
-    ).lower()
+    text = str(scene.get("narration", "")).lower()
 
     matched_ids: list[str] = []
     matched_terms: dict[str, list[str]] = {}
