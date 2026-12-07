@@ -381,9 +381,14 @@ def _build_sculpted_head(
         eye_center_z = head_z + 0.016
         for vi, _ in enumerate(lid.data.vertices):
             bco = lid_basis.data[vi].co
-            # Expand lid slightly forward & down around eye center so sclera/iris are fully covered when blink=1.0
+            # Expand lid over entire sclera/iris/pupil when blink=1.0 so eyes close completely
+            rel_x = bco.x - sx
             rel_z = bco.z - (head_z + 0.030)
-            lid_blink.data[vi].co = Vector((bco.x, bco.y - 0.006, eye_center_z + rel_z * 2.05))
+            lid_blink.data[vi].co = Vector((
+                sx + rel_x * 1.18,
+                bco.y - 0.014,
+                eye_center_z + rel_z * 2.5,
+            ))
         _assign_all_to_bone(lid, armature, "Head")
 
         # Expressive Eyebrow (shape keys: brow_raise, frown)

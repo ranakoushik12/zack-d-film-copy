@@ -233,7 +233,7 @@ def plan_character_pose(
         # Placing rig origin (feet z=0) at foot y=-0.88 rotated -90 deg around X puts
         # feet under blanket at foot of bed and head at y=+0.74 directly on the pillow!
         placement = {
-            "location": [0.0, -0.88, 0.60],
+            "location": [0.0, -0.78, 0.60],
             "rotation_deg": [-90.0, 0.0, 0.0],
         }
     elif pose_key == "pointing" and env_key in ("anatomical_brain", "anatomical_interior"):

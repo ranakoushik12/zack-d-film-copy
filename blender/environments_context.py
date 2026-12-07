@@ -180,10 +180,10 @@ def build_bedroom() -> dict[str, Any]:
     _add_area("MoonlightWindowLight", (-1.85, 0.20, 1.45), 110.0, 1.2, color=(0.45, 0.68, 1.0), rot_deg=(0.0, 72.0, 0.0))
     _add_area("BedroomTopFill", (0.2, -0.5, 2.55), 55.0, 2.2, color=(0.75, 0.82, 1.0), rot_deg=(12.0, 0.0, 0.0))
 
-    # Hero placed horizontally at foot y=-0.88 rotated -90° around X so head rests on pillow (y~0.75) facing UP
+    # Hero placed horizontally at foot y=-0.78 rotated -90° around X so toes stay under blanket and head rests on pillow
     return {
         "hero_pose": "sleeping_back",
-        "hero_loc": (0.0, -0.88, 0.60),
+        "hero_loc": (0.0, -0.78, 0.60),
         "hero_rot_deg": (-90.0, 0.0, 0.0),
     }
 
