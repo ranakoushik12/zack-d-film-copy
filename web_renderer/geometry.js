@@ -378,3 +378,395 @@ export function makeTelemetryScreen(width = 3.2, height = 1.8) {
   g.userData = { screen, screenMat };
   return g;
 }
+
+export function makeAircraft() {
+  const g = new THREE.Group();
+  const bodyMat = mat(PALETTE.titanium, { roughness: 0.24, metalness: 0.72 });
+  const darkMat = mat(PALETTE.slate, { roughness: 0.35, metalness: 0.75 });
+  const glowCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.5, roughness: 0.2 });
+  const glowAmber = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.4, roughness: 0.2 });
+
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 2.5, 24), bodyMat);
+  fuse.rotation.z = Math.PI / 2;
+  g.add(fuse);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 24), bodyMat);
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.x = 1.57;
+  g.add(nose);
+
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.28), glowCyan);
+  cockpit.position.set(1.12, 0.19, 0);
+  cockpit.rotation.z = -0.25;
+  g.add(cockpit);
+
+  const wingGeo = new THREE.BoxGeometry(0.68, 0.05, 2.95);
+  const wings = new THREE.Mesh(wingGeo, darkMat);
+  wings.position.set(0.08, -0.05, 0);
+  g.add(wings);
+
+  for (const s of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.05), glowCyan);
+    tip.position.set(-0.08, 0.06, s * 1.46);
+    g.add(tip);
+
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.54, 18), darkMat);
+    eng.rotation.z = Math.PI / 2;
+    eng.position.set(0.22, -0.17, s * 0.65);
+    g.add(eng);
+
+    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 10, 24), glowAmber);
+    intake.rotation.y = Math.PI / 2;
+    intake.position.set(0.49, -0.17, s * 0.65);
+    g.add(intake);
+  }
+
+  const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.05), darkMat);
+  vTail.position.set(-1.05, 0.34, 0);
+  vTail.rotation.z = 0.25;
+  g.add(vTail);
+
+  const hTail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 1.05), bodyMat);
+  hTail.position.set(-1.12, 0.08, 0);
+  g.add(hTail);
+
+  g.rotation.y = -0.55;
+  return g;
+}
+
+export function makePressureChamber() {
+  const g = new THREE.Group();
+  const metalMat = mat(PALETTE.titanium, { roughness: 0.25, metalness: 0.85 });
+  const glassMat = mat(PALETTE.cyan, { transparent: true, opacity: 0.24, emissive: PALETTE.cyan, emissiveIntensity: 0.3, roughness: 0.12 });
+  const ringAmber = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.3 });
+  const sphereAmber = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.5, roughness: 0.2 });
+  const sphereCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.5, roughness: 0.2 });
+
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.85, 32, 1, true), glassMat);
+  shell.rotation.z = Math.PI / 2;
+  g.add(shell);
+
+  for (const sx of [-0.95, 0.95]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.14, 32), metalMat);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.x = sx;
+    g.add(cap);
+
+    const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.04, 12, 36), ringAmber);
+    clamp.rotation.y = Math.PI / 2;
+    clamp.position.x = sx * 0.72;
+    g.add(clamp);
+  }
+
+  const divider = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.05, 32), mat(PALETTE.cyan, { transparent: true, opacity: 0.55, emissive: PALETTE.cyan, emissiveIntensity: 0.8 }));
+  divider.rotation.z = Math.PI / 2;
+  g.add(divider);
+
+  const particles = [];
+  for (let i = 0; i < 10; i++) {
+    const isLeft = i < 5;
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), isLeft ? sphereAmber : sphereCyan);
+    const baseX = isLeft ? -0.45 + (i % 3) * 0.14 : 0.45 - (i % 3) * 0.14;
+    const baseY = ((i % 5) - 2) * 0.22;
+    const baseZ = ((i % 2) === 0 ? 1 : -1) * 0.24;
+    sp.position.set(baseX, baseY, baseZ);
+    sp.userData = { baseX, baseY, phase: i * 0.9, isLeft };
+    g.add(sp);
+    particles.push(sp);
+  }
+  g.userData = { divider, particles };
+  return g;
+}
+
+export function makeEqualizationValve() {
+  const g = new THREE.Group();
+  const housingMat = mat(PALETTE.titanium, { roughness: 0.24, metalness: 0.88 });
+  const glowCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.4, roughness: 0.2 });
+  const glowGreen = mat(PALETTE.green, { emissive: PALETTE.green, emissiveIntensity: 1.4, roughness: 0.2 });
+
+  const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 1.4, 32, 1, true), mat(0x0c1a30, { transparent: true, opacity: 0.48, side: THREE.DoubleSide }));
+  duct.rotation.z = Math.PI / 2;
+  g.add(duct);
+
+  for (const sx of [-0.65, 0.65]) {
+    const flange = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.07, 14, 36), housingMat);
+    flange.rotation.y = Math.PI / 2;
+    flange.position.x = sx;
+    g.add(flange);
+  }
+
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 32), glowCyan);
+  disc.rotation.z = Math.PI / 2;
+  g.add(disc);
+
+  const flowRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.035, 12, 36), glowGreen);
+  flowRing.rotation.y = Math.PI / 2;
+  g.add(flowRing);
+
+  g.userData = { disc, flowRing };
+  return g;
+}
+
+export function makeCompoundFromBlueprint(bp) {
+  const g = new THREE.Group();
+  (bp.parts || []).forEach((p) => {
+    let geo;
+    if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(0.5, 0.5, 1.0, 24);
+    else if (p.shape === 'sphere') geo = new THREE.SphereGeometry(0.55, 22, 18);
+    else if (p.shape === 'torus') geo = new THREE.TorusGeometry(0.65, 0.05, 14, 42);
+    else if (p.shape === 'cone') geo = new THREE.ConeGeometry(0.55, 1.0, 20);
+    else if (p.shape === 'icosahedron') geo = new THREE.IcosahedronGeometry(0.58, 1);
+    else geo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+
+    const mesh = new THREE.Mesh(
+      geo,
+      mat(p.color || PALETTE.titanium, {
+        roughness: p.roughness ?? 0.3,
+        metalness: p.metallic ?? 0.6,
+        emissive: p.emissive || 0x000000,
+        emissiveIntensity: p.emissive_intensity ?? 0,
+      }),
+    );
+    if (p.pos) mesh.position.set(...p.pos);
+    if (p.scale) mesh.scale.set(...p.scale);
+    if (p.rot) mesh.rotation.set(...p.rot);
+    g.add(mesh);
+  });
+  return g;
+}
+
+export function makeComputer() {
+  const g = new THREE.Group();
+  const bodyMat = mat(PALETTE.slate, { roughness: 0.28, metalness: 0.78 });
+  const trimMat = mat(PALETTE.titanium, { roughness: 0.25, metalness: 0.85 });
+  const screenMat = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 0.75, roughness: 0.15 });
+  const amberGlow = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.4 });
+
+  // Widescreen Monitor
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.02, 0.08), bodyMat);
+  bezel.position.set(0, 0.62, -0.35);
+  g.add(bezel);
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 0.88), screenMat);
+  display.position.set(0, 0.62, -0.305);
+  g.add(display);
+
+  // Monitor Stand & Foot
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.10), trimMat);
+  neck.position.set(0, 0.22, -0.40);
+  g.add(neck);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.04, 0.34), trimMat);
+  foot.position.set(0, 0.02, -0.35);
+  g.add(foot);
+
+  // Desktop PC Tower on Right
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.96, 0.82), bodyMat);
+  tower.position.set(1.22, 0.48, -0.22);
+  g.add(tower);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.78, 0.04), amberGlow);
+  strip.position.set(1.00, 0.48, 0.20);
+  g.add(strip);
+  return g;
+}
+
+export function makeMouse() {
+  const g = new THREE.Group();
+  const shellMat = mat(PALETTE.slate, { roughness: 0.24, metalness: 0.65 });
+  const glowCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.5 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), shellMat);
+  body.scale.set(0.85, 0.55, 1.35);
+  body.position.y = 0.07;
+  g.add(body);
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 14), glowCyan);
+  wheel.rotation.z = Math.PI / 2;
+  wheel.position.set(0, 0.13, -0.10);
+  g.add(wheel);
+  // Attached USB cable routing toward the computer
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.95, 10), glowCyan);
+  cable.rotation.x = Math.PI / 2;
+  cable.position.set(0, 0.03, -0.68);
+  g.add(cable);
+  return g;
+}
+
+export function makeKeyboard() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.42), mat(PALETTE.slate, { metalness: 0.7 }));
+  base.position.y = 0.03;
+  g.add(base);
+  const keys = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 0.34), mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 0.6 }));
+  keys.position.y = 0.065;
+  g.add(keys);
+  return g;
+}
+
+export function makeDeskSurface() {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 2.2), mat(0x111c33, { roughness: 0.35, metalness: 0.45 }));
+  top.position.y = -0.06;
+  g.add(top);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(4.42, 0.03, 2.22), mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 0.55 }));
+  edge.position.y = -0.02;
+  g.add(edge);
+  return g;
+}
+
+export function makeSkyClouds() {
+  const g = new THREE.Group();
+  const cloudMat = mat(0xdbeafe, { roughness: 0.85, metalness: 0.0, emissive: 0x1e3a8a, emissiveIntensity: 0.45 });
+  const skyBand = new THREE.Mesh(
+    new THREE.SphereGeometry(22, 24, 16),
+    mat(0x13386b, { side: THREE.BackSide, emissive: 0x0b254a, emissiveIntensity: 0.9, roughness: 1.0 }),
+  );
+  g.add(skyBand);
+
+  const cloudOffsets = [
+    [-2.4, 1.35, -3.5, 1.1], [2.2, 1.55, -4.0, 1.25], [-1.8, -0.95, -2.6, 1.0],
+    [1.9, -1.15, -3.0, 1.15], [0.0, -1.35, -3.8, 1.4],
+  ];
+  const puffs = [];
+  cloudOffsets.forEach(([cx, cy, cz, sc], idx) => {
+    const cluster = new THREE.Group();
+    cluster.position.set(cx, cy, cz);
+    for (let k = 0; k < 3; k++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.42 * sc, 14, 12), cloudMat);
+      puff.position.set((k - 1) * 0.38 * sc, (k === 1 ? 0.12 : 0.0), 0);
+      puff.scale.set(1.3, 0.65, 0.9);
+      cluster.add(puff);
+    }
+    cluster.userData = { baseX: cx, speed: 0.25 + idx * 0.06 };
+    g.add(cluster);
+    puffs.push(cluster);
+  });
+  g.userData = { clouds: puffs };
+  return g;
+}
+
+export function makeRunwayGround() {
+  const g = new THREE.Group();
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(22, 24, 16),
+    mat(0x164178, { side: THREE.BackSide, emissive: 0x0d2852, emissiveIntensity: 0.85 }),
+  );
+  g.add(sky);
+  const tarmac = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, 14), mat(0x1b2232, { roughness: 0.85, metalness: 0.1 }));
+  tarmac.position.y = -0.52;
+  g.add(tarmac);
+  const stripeMat = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.3 });
+  for (let i = -3; i <= 3; i++) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.75), stripeMat);
+    dash.position.set(0, -0.43, i * 1.4);
+    g.add(dash);
+  }
+  return g;
+}
+
+export function makeManifoldDucts() {
+  const g = new THREE.Group();
+  const pipeMat = mat(PALETTE.titanium, { roughness: 0.25, metalness: 0.85 });
+  const ringGlow = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.2 });
+  for (const sx of [-1.85, 1.85]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.85, 24), pipeMat);
+    pipe.rotation.z = Math.PI / 2;
+    pipe.position.x = sx;
+    g.add(pipe);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 12, 28), ringGlow);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = sx * 0.62;
+    g.add(ring);
+  }
+  return g;
+}
+
+export function makeSupportPedestal() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.28, 0.22, 32), mat(PALETTE.slate, { metalness: 0.75, roughness: 0.3 }));
+  base.position.y = -0.62;
+  g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.03, 12, 48), mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.2 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.52;
+  g.add(ring);
+  return g;
+}
+
+export function makeSubmarine() {
+  const g = new THREE.Group();
+  const hullMat = mat(0x1e293b, { roughness: 0.32, metalness: 0.75 });
+  const trimAmber = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.2 });
+  const glowCyan = mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 1.4 });
+
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 2.35, 28), hullMat);
+  hull.rotation.z = Math.PI / 2;
+  g.add(hull);
+  for (const sx of [-1.18, 1.18]) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(sx > 0 ? 0.38 : 0.34, 20, 16), hullMat);
+    cap.position.x = sx;
+    cap.scale.x = 1.25;
+    g.add(cap);
+  }
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.24), hullMat);
+  tower.position.set(0.25, 0.45, 0);
+  g.add(tower);
+  const periscope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 12), trimAmber);
+  periscope.position.set(0.32, 0.78, 0);
+  g.add(periscope);
+  const view = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.28), glowCyan);
+  view.position.set(0.45, 0.48, 0);
+  g.add(view);
+  const prop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.12), trimAmber);
+  prop.position.set(-1.55, 0, 0);
+  g.add(prop);
+  g.userData = { prop };
+  g.rotation.y = -0.45;
+  return g;
+}
+
+export function makeOceanWater() {
+  const g = new THREE.Group();
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(22, 24, 16),
+    mat(0x032b4d, { side: THREE.BackSide, emissive: 0x021f3d, emissiveIntensity: 0.95, roughness: 0.9 }),
+  );
+  g.add(dome);
+
+  const surface = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 18),
+    mat(0x0ea5e9, { transparent: true, opacity: 0.35, emissive: 0x0284c7, emissiveIntensity: 0.5, side: THREE.DoubleSide }),
+  );
+  surface.rotation.x = Math.PI / 2;
+  surface.position.y = 1.95;
+  g.add(surface);
+
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 16), mat(0x0a1c2e, { roughness: 0.95 }));
+  floor.position.y = -1.65;
+  g.add(floor);
+
+  const bubbleMat = mat(0xbae6fd, { transparent: true, opacity: 0.7, emissive: PALETTE.cyan, emissiveIntensity: 0.9 });
+  const bubbles = [];
+  for (let i = 0; i < 16; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.055 + (i % 3) * 0.025, 10, 10), bubbleMat);
+    const bx = ((i % 5) - 2) * 0.85;
+    const by = -1.2 + (i % 6) * 0.48;
+    const bz = ((i % 3) - 1) * 0.9;
+    b.position.set(bx, by, bz);
+    b.userData = { baseX: bx, baseY: by, speed: 0.4 + (i % 4) * 0.15 };
+    g.add(b);
+    bubbles.push(b);
+  }
+  g.userData = { isOceanWater: true, bubbles };
+  return g;
+}
+
+export function makeRoadGround() {
+  const g = new THREE.Group();
+  const road = new THREE.Mesh(new THREE.BoxGeometry(10, 0.14, 14), mat(0x181c26, { roughness: 0.85 }));
+  road.position.y = -0.52;
+  g.add(road);
+  const stripeMat = mat(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 1.2 });
+  for (let i = -3; i <= 3; i++) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.8), stripeMat);
+    dash.position.set(0, -0.44, i * 1.45);
+    g.add(dash);
+  }
+  return g;
+}

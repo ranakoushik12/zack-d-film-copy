@@ -2,6 +2,10 @@ import * as THREE from './vendor/three.module.js';
 import {
   PALETTE, mat, makeLabStage, makeHeadphones, makeDspChip,
   makeWaveCollisionRig, makeHologramCore, makeTelemetryScreen, telemetryPanelTexture,
+  makeAircraft, makePressureChamber, makeEqualizationValve, makeCompoundFromBlueprint,
+  makeComputer, makeMouse, makeKeyboard, makeDeskSurface, makeSkyClouds,
+  makeRunwayGround, makeManifoldDucts, makeSupportPedestal,
+  makeSubmarine, makeOceanWater, makeRoadGround,
 } from './geometry.js';
 
 const canvas = document.getElementById('view');
@@ -54,8 +58,98 @@ acousticGroup.add(waveRig);
 const holoGroup = new THREE.Group();
 scene.add(holoGroup);
 const holoCore = makeHologramCore();
-holoCore.position.set(0, 0.45, 0);
+holoCore.position.set(0, 0.25, 0);
 holoGroup.add(holoCore);
+
+// Dynamic Script-Object Diorama Registry (populated from scene_timings.json object_blueprints)
+const dynamicObjectGroup = new THREE.Group();
+dynamicObjectGroup.position.set(0, 0.25, 0);
+scene.add(dynamicObjectGroup);
+let builtObjectNodes = [];
+
+function buildSceneObjectsFromTimings(timings) {
+  while (dynamicObjectGroup.children.length > 0) {
+    dynamicObjectGroup.remove(dynamicObjectGroup.children[0]);
+  }
+  builtObjectNodes = [];
+  const scenes = timings.scenes || [];
+  scenes.forEach((sc, sIdx) => {
+    const bps = sc.object_blueprints || [];
+    const ctxProps = sc.context_props || [];
+    const holder = new THREE.Group();
+    holder.visible = false;
+
+    // 1. Mount validated contextual environments (sky/clouds, runway ground, desk, ducts, pedestal)
+    const skyClouds = [];
+    if (ctxProps.includes('sky_backdrop')) {
+      const sky = makeSkyClouds();
+      sky.userData.isSkyClouds = true;
+      holder.add(sky);
+      skyClouds.push(sky);
+    } else if (ctxProps.includes('runway_ground')) {
+      holder.add(makeRunwayGround());
+    }
+    if (ctxProps.includes('ocean_water') || ctxProps.includes('ocean_surface')) {
+      holder.add(makeOceanWater());
+    }
+    if (ctxProps.includes('road_ground')) {
+      holder.add(makeRoadGround());
+    }
+    if (ctxProps.includes('desk_surface')) {
+      const desk = makeDeskSurface();
+      desk.position.set(0, -0.45, 0);
+      holder.add(desk);
+    }
+    if (ctxProps.includes('manifold_ducts')) {
+      holder.add(makeManifoldDucts());
+    }
+    if (ctxProps.includes('support_pedestal')) {
+      holder.add(makeSupportPedestal());
+    }
+
+    // 2. Mount validated 3D objects & attach desk peripherals cleanly to generated computer
+    const hasComputer = bps.some((b) => b.object_id === 'computer');
+    bps.forEach((bp, oIdx) => {
+      const oid = bp.object_id || '';
+      let mesh = null;
+      if (oid === 'aircraft') mesh = makeAircraft();
+      else if (oid === 'submarine' || oid === 'ship') mesh = makeSubmarine();
+      else if (oid === 'pressure_chamber') mesh = makePressureChamber();
+      else if (oid === 'equalization_valve') mesh = makeEqualizationValve();
+      else if (oid === 'headphones') mesh = makeHeadphones();
+      else if (oid === 'mouse') mesh = makeMouse();
+      else if (oid === 'keyboard') mesh = makeKeyboard();
+      else if (oid === 'computer') mesh = makeComputer();
+      else if (oid === 'dsp_chip') mesh = makeDspChip();
+      else if (oid === 'sound_wave') mesh = makeWaveCollisionRig(22);
+      else mesh = makeCompoundFromBlueprint(bp);
+
+      if (mesh) {
+        if (hasComputer && oid === 'computer') {
+          mesh.position.set(0, -0.45, -0.2);
+          mesh.scale.multiplyScalar(0.92);
+        } else if (hasComputer && (oid === 'mouse' || oid === 'keyboard' || oid === 'headphones')) {
+          mesh.position.set(oid === 'mouse' ? 0.85 : (oid === 'headphones' ? -0.95 : -0.1), -0.42, 0.52);
+          if (oid === 'headphones') mesh.scale.multiplyScalar(0.55);
+        } else if (bps.length > 1) {
+          const offset = (oIdx - (bps.length - 1) / 2) * 1.55;
+          mesh.position.x += offset;
+          mesh.scale.multiplyScalar(0.75);
+        }
+        if (bp.placement === 'sky' && bp.altitude_y) {
+          mesh.position.y += Number(bp.altitude_y) * 0.45;
+        } else if (bp.placement === 'ground') {
+          mesh.position.y = -0.22;
+        }
+        mesh.userData.animType = bp.animation || 'orbit_bob';
+        holder.add(mesh);
+      }
+    });
+    holder.userData.skyClouds = skyClouds;
+    dynamicObjectGroup.add(holder);
+    builtObjectNodes[sIdx] = holder;
+  });
+}
 
 // Glassmorphic 3D Telemetry Screen
 const telemetryScreen = makeTelemetryScreen(2.7, 1.52);
@@ -96,24 +190,25 @@ function buildDynamicShots(timings) {
 
     if (ACTIVE_MODE === 'acoustic_wave') {
       if (idx === 0) {
-        subShots.push({ t: start, dur: t1 - start, shot: 'hero_wide', wavePhase: 'incoming', stage: 'STAGE 01 // INTAKE', title: 'NOISE CANCELLING', label: 'OUTSIDE NOISE', val: '+85 dB', col: '#ffb020', hud: 'NOISE IN: +85 dB' });
-        subShots.push({ t: t1, dur: t2 - t1, shot: 'mic_zoom', wavePhase: 'incoming', stage: 'STAGE 01 // SENSOR', title: 'MICROPHONE ARRAY', label: 'AMPLITUDE', val: '1,200 Hz', col: '#ffb020', hud: 'MIC SAMPLING...' });
-        subShots.push({ t: t2, dur: end - t2, shot: 'wave_amber', wavePhase: 'incoming', stage: 'STAGE 01 // WAVE', title: 'SOUND PRESSURE', label: 'PEAK ENERGY', val: '+85 dB', col: '#ffb020', hud: 'WAVE CAPTURED' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: start, dur: t1 - start, shot: 'hero_wide', wavePhase: 'incoming', stage: 'STAGE 01 // INTAKE', title: 'NOISE CANCELLING', label: 'OUTSIDE NOISE', val: '+85 dB', col: '#ffb020', hud: 'NOISE IN: +85 dB' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t1, dur: t2 - t1, shot: 'mic_zoom', wavePhase: 'incoming', stage: 'STAGE 01 // SENSOR', title: 'MICROPHONE ARRAY', label: 'AMPLITUDE', val: '1,200 Hz', col: '#ffb020', hud: 'MIC SAMPLING...' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t2, dur: end - t2, shot: 'wave_amber', wavePhase: 'incoming', stage: 'STAGE 01 // WAVE', title: 'SOUND PRESSURE', label: 'PEAK ENERGY', val: '+85 dB', col: '#ffb020', hud: 'WAVE CAPTURED' });
       } else if (idx === scenes.length - 1) {
-        subShots.push({ t: start, dur: t1 - start, shot: 'collision_track', wavePhase: 'collide', stage: 'STAGE 03 // COLLISION', title: 'PHASE INTERFERENCE', label: 'DELTA WAVE', val: '±0.00', col: '#00f0ff', hud: 'PHASE COLLISION' });
-        subShots.push({ t: t1, dur: t2 - t1, shot: 'flatline_macro', wavePhase: 'cancelled', stage: 'STAGE 03 // ZEROED', title: 'DESTRUCTIVE CANCEL', label: 'NET OUTPUT', val: '0 dB', col: '#22f59e', hud: '0 dB // SILENCE' });
-        subShots.push({ t: t2, dur: end - t2, shot: 'hero_pullback', wavePhase: 'cancelled', stage: 'STAGE 03 // PROOF', title: 'ACTIVE SILENCE', label: 'REDUCTION', val: '-99%', col: '#22f59e', hud: 'CANCELLED (-99%)' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: start, dur: t1 - start, shot: 'collision_track', wavePhase: 'collide', stage: 'STAGE 03 // COLLISION', title: 'PHASE INTERFERENCE', label: 'DELTA WAVE', val: '±0.00', col: '#00f0ff', hud: 'PHASE COLLISION' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t1, dur: t2 - t1, shot: 'flatline_macro', wavePhase: 'cancelled', stage: 'STAGE 03 // ZEROED', title: 'DESTRUCTIVE CANCEL', label: 'NET OUTPUT', val: '0 dB', col: '#22f59e', hud: '0 dB // SILENCE' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t2, dur: end - t2, shot: 'hero_pullback', wavePhase: 'cancelled', stage: 'STAGE 03 // PROOF', title: 'ACTIVE SILENCE', label: 'REDUCTION', val: '-99%', col: '#22f59e', hud: 'CANCELLED (-99%)' });
       } else {
-        subShots.push({ t: start, dur: t1 - start, shot: 'mic_zoom', wavePhase: 'incoming', stage: 'STAGE 02 // CAPTURE', title: 'OUTER MICROPHONE', label: 'LATENCY', val: '0.02 ms', col: '#00f0ff', hud: 'LATENCY: 0.02 ms' });
-        subShots.push({ t: t1, dur: t2 - t1, shot: 'dsp_closeup', wavePhase: 'inverted', stage: 'STAGE 02 // INVERSION', title: 'DSP INVERTER CHIP', label: 'ANTI-WAVE', val: '-85 dB', col: '#00f0ff', hud: 'ANTI-WAVE: -85 dB' });
-        subShots.push({ t: t2, dur: end - t2, shot: 'wave_dual', wavePhase: 'inverted', stage: 'STAGE 02 // MIRROR', title: 'INVERTED POLARITY', label: 'PHASE SHIFT', val: '180°', col: '#00f0ff', hud: '180° PHASE FLIP' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: start, dur: t1 - start, shot: 'mic_zoom', wavePhase: 'incoming', stage: 'STAGE 02 // CAPTURE', title: 'OUTER MICROPHONE', label: 'LATENCY', val: '0.02 ms', col: '#00f0ff', hud: 'LATENCY: 0.02 ms' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t1, dur: t2 - t1, shot: 'dsp_closeup', wavePhase: 'inverted', stage: 'STAGE 02 // INVERSION', title: 'DSP INVERTER CHIP', label: 'ANTI-WAVE', val: '-85 dB', col: '#00f0ff', hud: 'ANTI-WAVE: -85 dB' });
+        subShots.push({ sceneIdx: idx, hasObjects: (sc.object_blueprints || []).length > 0, t: t2, dur: end - t2, shot: 'wave_dual', wavePhase: 'inverted', stage: 'STAGE 02 // MIRROR', title: 'INVERTED POLARITY', label: 'PHASE SHIFT', val: '180°', col: '#00f0ff', hud: '180° PHASE FLIP' });
       }
     } else {
       const stageTag = `STAGE 0${idx + 1} // LAB`;
       const metric = sc.prop_label || `STEP ${idx + 1}`;
-      subShots.push({ t: start, dur: t1 - start, shot: 'hero_wide', stage: stageTag, title: (sc.role || 'MECHANISM').toUpperCase(), label: 'TELEMETRY', val: metric, col: '#00f0ff', hud: metric, wavePhase: idx === scenes.length - 1 ? 'cancelled' : 'incoming' });
-      subShots.push({ t: t1, dur: t2 - t1, shot: 'dsp_closeup', stage: stageTag, title: metric, label: 'SIGNAL', val: idx === scenes.length - 1 ? 'LOCKED' : 'ACTIVE', col: '#ffb020', hud: metric, wavePhase: 'inverted' });
-      subShots.push({ t: t2, dur: end - t2, shot: 'hero_pullback', stage: stageTag, title: metric, label: 'VERIFIED', val: '100%', col: '#22f59e', hud: metric, wavePhase: 'cancelled' });
+      const hasObjects = (sc.object_blueprints || []).length > 0;
+      subShots.push({ sceneIdx: idx, hasObjects, t: start, dur: t1 - start, shot: 'hero_wide', stage: stageTag, title: (sc.role || 'MECHANISM').toUpperCase(), label: 'TELEMETRY', val: metric, col: '#00f0ff', hud: metric, wavePhase: idx === scenes.length - 1 ? 'cancelled' : 'incoming' });
+      subShots.push({ sceneIdx: idx, hasObjects, t: t1, dur: t2 - t1, shot: 'dsp_closeup', stage: stageTag, title: metric, label: 'SIGNAL', val: idx === scenes.length - 1 ? 'LOCKED' : 'ACTIVE', col: '#ffb020', hud: metric, wavePhase: 'inverted' });
+      subShots.push({ sceneIdx: idx, hasObjects, t: t2, dur: end - t2, shot: 'hero_pullback', stage: stageTag, title: metric, label: 'VERIFIED', val: '100%', col: '#22f59e', hud: metric, wavePhase: 'cancelled' });
     }
   });
   SHOTS = subShots;
@@ -127,8 +222,8 @@ function placeCamera(shot, local) {
   let p, look;
   switch (shot.shot) {
     case 'hero_wide':
-      p = [lerp(-1.2, 0.9, k), lerp(1.3, 1.5, k), lerp(6.4, 5.2, k)];
-      look = [0, 0.65, -0.4];
+      p = [lerp(-1.2, 0.9, k), lerp(1.1, 1.35, k), lerp(6.2, 5.0, k)];
+      look = [0, 0.22, 0.0];
       break;
     case 'mic_zoom':
       p = [lerp(-2.8, -1.9, k), lerp(0.85, 0.55, k), lerp(2.8, 2.0, k)];
@@ -139,8 +234,8 @@ function placeCamera(shot, local) {
       look = [0, 0.1, 0.2];
       break;
     case 'dsp_closeup':
-      p = [lerp(2.0, -1.1, k), lerp(0.95, 0.55, k), lerp(4.2, 3.3, k)];
-      look = [0, -0.35, 0.85];
+      p = [lerp(2.2, -1.3, k), lerp(0.85, 0.5, k), lerp(4.6, 3.8, k)];
+      look = [0, 0.18, 0.15];
       break;
     case 'wave_dual':
       p = [lerp(1.9, -1.4, k), 0.95, 4.4];
@@ -156,8 +251,8 @@ function placeCamera(shot, local) {
       break;
     case 'hero_pullback':
     default:
-      p = [lerp(1.2, -0.6, k), lerp(1.1, 1.45, k), lerp(4.8, 6.2, k)];
-      look = [0, 0.7, -0.4];
+      p = [lerp(1.2, -0.6, k), lerp(1.0, 1.35, k), lerp(4.6, 5.9, k)];
+      look = [0, 0.22, 0.0];
       break;
   }
   camera.position.set(...p);
@@ -167,8 +262,64 @@ function placeCamera(shot, local) {
 
 function updateLab(shot, local, t) {
   const isAcoustic = ACTIVE_MODE === 'acoustic_wave';
+  const useDynamicObjs = !isAcoustic && !!shot.hasObjects && builtObjectNodes.length > 0;
   acousticGroup.visible = isAcoustic;
-  holoGroup.visible = !isAcoustic;
+  holoGroup.visible = !isAcoustic && !useDynamicObjs;
+  dynamicObjectGroup.visible = useDynamicObjs;
+
+  if (useDynamicObjs) {
+    builtObjectNodes.forEach((holder, hIdx) => {
+      holder.visible = (hIdx === shot.sceneIdx);
+      if (!holder.visible) return;
+      holder.children.forEach((obj) => {
+        if (obj.userData.isSkyClouds && obj.userData.clouds) {
+          obj.userData.clouds.forEach((cl) => {
+            cl.position.x = cl.userData.baseX - ((t * cl.userData.speed) % 3.5) + 1.2;
+          });
+          return;
+        }
+        if (obj.userData.isOceanWater && obj.userData.bubbles) {
+          obj.userData.bubbles.forEach((b) => {
+            b.position.y = -1.2 + ((b.userData.baseY + 1.2 + t * b.userData.speed) % 2.8);
+          });
+          return;
+        }
+        const at = obj.userData.animType || 'orbit_bob';
+        if (at === 'climb_pitch') {
+          obj.position.y = Math.sin(t * 2.0) * 0.14 + Math.min(0.28, local * 0.08);
+          obj.rotation.z = 0.16 + Math.sin(t * 1.4) * 0.04;
+          obj.rotation.y = -0.55 + Math.sin(t * 0.7) * 0.12;
+        } else if (at === 'sub_glide') {
+          obj.position.y = Math.sin(t * 1.6) * 0.10;
+          if (obj.userData.prop) obj.userData.prop.rotation.x = t * 8.0;
+        } else if (at === 'grounded_slide') {
+          obj.position.z = 0.52 + Math.sin(t * 2.4) * 0.06;
+        } else if (at === 'grounded_static') {
+          // Stay firmly grounded on desk/runway surface
+        } else if (at === 'pressure_pulse') {
+          const { particles, divider } = obj.userData;
+          if (divider) divider.scale.setScalar(1.0 + 0.08 * Math.sin(t * 5.0));
+          if (particles) {
+            particles.forEach((sp) => {
+              const p = sp.userData;
+              sp.position.x = p.baseX + Math.sin(t * 4.2 + p.phase) * 0.11;
+              sp.position.y = p.baseY + Math.cos(t * 3.1 + p.phase) * 0.08;
+            });
+          }
+          obj.rotation.y = Math.sin(t * 0.6) * 0.25;
+        } else if (at === 'valve_open') {
+          const { disc, flowRing } = obj.userData;
+          const openRatio = Math.min(1.0, (local + 0.3) / 1.8);
+          if (disc) disc.rotation.y = openRatio * (Math.PI * 0.46);
+          if (flowRing) flowRing.scale.setScalar(0.8 + 0.28 * Math.sin(t * 5.5));
+          obj.rotation.y = -0.35 + Math.sin(t * 0.65) * 0.2;
+        } else {
+          obj.rotation.y = t * 0.75;
+          obj.position.y = Math.sin(t * 2.5) * 0.08;
+        }
+      });
+    });
+  }
 
   // Rotate radar rings and drift particles smoothly
   labStage.userData.ring1.rotation.z = t * 0.25;
@@ -238,6 +389,7 @@ function updateLab(shot, local, t) {
 
 window.loadTimings = (timings) => {
   buildDynamicShots(timings);
+  buildSceneObjectsFromTimings(timings);
   window.setTime(0);
 };
 

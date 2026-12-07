@@ -23,6 +23,7 @@ if str(BLENDER_DIR) not in sys.path:
     sys.path.insert(0, str(BLENDER_DIR))
 
 from environments import ENV_BUILDERS  # noqa: E402
+from object_builders import spawn_manifest_objects  # noqa: E402
 
 HERO_CHAR_BLEND = PROJECT_ROOT / "assets" / "characters" / "hero_character.blend"
 
@@ -119,6 +120,8 @@ def build_scene(spec: dict[str, Any], out_blend: Path) -> None:
     if env_info.get("hero_pose") != "none":
         hero_loc = env_info.get("hero_loc", (0.0, 0.0, 0.0))
         _append_hero_character(hero_loc)
+
+    spawn_manifest_objects(spec)
 
     focus_loc = (0.05, 0.05, 1.18) if env_name == "airplane_cabin" else (0.0, 0.0, 1.25)
     _setup_camera_and_dof(env_name, focus_loc)
@@ -293,6 +296,20 @@ def animate_scene(spec: dict[str, Any], out_blend: Path) -> None:
             prop.keyframe_insert(data_path="rotation_euler", frame=f0)
             prop.rotation_euler = (0.0, 0.0, math.tau * 0.65)
             prop.keyframe_insert(data_path="rotation_euler", frame=f1)
+
+    for sobj in bpy.data.objects:
+        if sobj.name.startswith("ScriptObj_"):
+            base_z = sobj.location.z
+            sobj.keyframe_insert(data_path="location", frame=f0)
+            sobj.keyframe_insert(data_path="rotation_euler", frame=f0)
+            sobj.location.z = base_z + 0.05
+            sobj.rotation_euler.z += math.radians(18)
+            sobj.keyframe_insert(data_path="location", frame=f_mid)
+            sobj.keyframe_insert(data_path="rotation_euler", frame=f_mid)
+            sobj.location.z = base_z
+            sobj.rotation_euler.z += math.radians(18)
+            sobj.keyframe_insert(data_path="location", frame=f1)
+            sobj.keyframe_insert(data_path="rotation_euler", frame=f1)
 
     # 3. Dynamic Camera Choreography & Focus Target (100% unobstructed angles)
     if cam and target:

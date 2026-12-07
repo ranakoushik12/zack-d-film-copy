@@ -13,9 +13,11 @@ from src.generate_scenes import generate_scenes
 from src.generate_script import generate_script, sync_script_data_from_markdown
 from src.generate_subtitles import generate_subtitles
 from src.generate_voice import generate_voiceover
+from src.object_validator import validate_script_objects
 from src.quality_check import run_quality_check
 from src.render_video import render_all_scenes, render_keyframe_checks
 from src.research import research_topic
+from src.script_objects import plan_and_build_script_objects
 from src.synchronize_audio import synchronize_audio
 
 
@@ -49,6 +51,11 @@ def main() -> None:
 
     print("=== Step 5: Synchronize scenes to narration timings ===")
     synchronize_audio(cfg)
+
+    print("=== Step 5b: Check script for 3D objects & validate physical environments ===")
+    manifest = plan_and_build_script_objects(cfg)
+    val_report = validate_script_objects(cfg)
+    print(f"Objects planned: {manifest['unique_objects']} | Validated contexts: {val_report['generated_context_environments']}")
 
     print("=== Step 6: Generate SRT & ASS subtitles ===")
     generate_subtitles(cfg)
