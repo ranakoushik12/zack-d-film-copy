@@ -84,6 +84,14 @@ def animate_context_pose_and_subjects(
             key_facial_shape("HeroUpperLid", "blink", f0, 1.0)
             key_facial_shape("HeroUpperLid", "blink", f_mid, 1.0)
             key_facial_shape("HeroUpperLid", "blink", f1, 1.0)
+            # Ensure eyeballs/irises never poke through closed eyelids during sleep
+            for obj in bpy.data.objects:
+                if obj.name.startswith(("HeroEyeSclera", "HeroEyeIris", "HeroEyePupil")):
+                    obj.hide_render = True
+                    obj.hide_viewport = True
+                elif obj.name.startswith("HeroUpperLid"):
+                    obj.location.y -= 0.004
+                    obj.location.z -= 0.008
         return True
 
     if pose_key == "pointing":
